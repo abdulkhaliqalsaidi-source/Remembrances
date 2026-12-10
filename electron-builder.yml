@@ -1,0 +1,43 @@
+appId: com.athkar.muslim.app
+productName: أذكار المسلم
+copyright: Copyright © 2026 Athkar App
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - "!tests/**"
+  - "!scripts/**"
+  - "!src/**"
+  - "!*.md"
+
+extraResources:
+  - from: data/athkar.json
+    to: data/athkar.json
+  - from: build
+    to: build
+
+asar: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Athkar-AlMuslim-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: أذكار المسلم - Athkar Al-Muslim
+  uninstallDisplayName: أذكار المسلم (Athkar Al-Muslim)
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  deleteAppDataOnUninstall: false

@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { setActivePinia, createPinia } from 'pinia';
+import fs from 'node:fs';
+import path from 'node:path';
+import { normalizeArabic, matchesArabicSearch } from '../src/utils/arabic.js';
+import { useAthkarStore } from '../src/stores/athkarStore.js';
+
+const athkarData = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../data/athkar.json'), 'utf8')
+);
+
+describe('data/athkar.json validation', () => {
+  it('contains exactly 15 authenticated athkar with required schema fields', () => {
+    expect(Array.isArray(athkarData)).toBe(true);
+    expect(athkarData).toHaveLength(15);
+    const ids = new Set();
+    for (const item of athkarData) {
+      expect(typeof item.id).toBe('string');
+      expect(item.id.length).toBeGreaterThan(0);
+      expect(ids.has(item.id)).toBe(false);
+      ids.add(item.id);
+
+      expect(typeof item.category).toBe('string');
+      expect(typeof item.text).toBe('string');
+      expect(item.text.length).toBeGreaterThan(5);
+      expect(typeof item.repeat).toBe('number');
+      expect(item.repeat).toBeGreaterThanOrEqual(1);
+      expect(typeof item.source).toBe('string');
+      expect(item.source.length).toBeGreaterThan(0);
+      expect(Array.isArray(item.tags)).toBe(true);
+    }
+  });
+});
+
+describe('Arabic search normalization', () => {
+  it('ignores tashkeel and normalizes hamza/yaa/taa marbuta', () => {
+    const withTashkeel = 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ';
+    expect(normalizeArabic(withTashkeel)).toBe('سبحان الله وبحمده');
+    expect(matchesArabicSearch(withTashkeel, 'سبحان الله')).toBe(true);
+    expect(matchesArabicSearch('أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ', 'اصبحنا')).toBe(true);
+    expect(matchesArabicSearch('رَضِيتُ بِاللَّهِ رَبًّا', 'غير موجود')).toBe(false);
+  });
+});
+
+describe('AthkarStore counter and favorites', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('decrements counter, marks item complete at 0, and advances to next item', async () => {
+    const store = useAthkarStore();
+    store.items = athkarData.slice(0, 3);
+    store.selectedCategory = 'morning';
+
+    const second = store.items[1]; // repeat: 3
+    expect(store.getRemaining(second)).toBe(3);
+
+    const r1 = await store.decrementThikr(second);
+    expect(r1.completedNow).toBe(false);
+    expect(store.getRemaining(second)).toBe(2);
+
+    await store.decrementThikr(second);
+    const r3 = await store.decrementThikr(second);
+    expect(r3.completedNow).toBe(true);
+    expect(store.isCompleted(second.id)).toBe(true);
+    expect(r3.nextThikrId).toBe(store.items[2].id);
+  });
+
+  it('toggles favorites accurately', async () => {
+    const store = useAthkarStore();
+    await store.toggleFavorite('morning-001');
+    expect(store.isFavorite('morning-001')).toBe(true);
+    await store.toggleFavorite('morning-001');
+    expect(store.isFavorite('morning-001')).toBe(false);
+  });
+
+  it('filters categories by primary category and tags, and searches without diacritics', () => {
+    const store = useAthkarStore();
+    store.items = athkarData;
+
+    store.selectedCategory = 'after_prayer';
+    expect(store.filteredItems.length).toBeGreaterThanOrEqual(4);
+
+    store.selectedCategory = 'all';
+    store.searchQuery = 'رضيت بالله ربا';
+    expect(store.filteredItems.some((item) => item.id === 'morning-009')).toBe(true);
+  });
+});

@@ -1,0 +1,41 @@
+{
+  "name": "athkar-app",
+  "version": "1.0.0",
+  "description": "تطبيق أذكار المسلم - تذكير وقراءة الأذكار والمسبحة الإلكترونية ومواقيت الصلاة دون إنترنت",
+  "author": "Athkar App",
+  "license": "MIT",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev:vite": "vite",
+    "dev:electron": "wait-on http://localhost:5173 && cross-env NODE_ENV=development node scripts/run-electron.js",
+    "dev": "concurrently -k -n vite,electron -c cyan,green \"npm run dev:vite\" \"npm run dev:electron\"",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "electron:start": "cross-env NODE_ENV=production node scripts/run-electron.js",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@fontsource/amiri": "^5.3.1",
+    "@fontsource/cairo": "^5.3.1",
+    "@mdi/font": "^7.4.47",
+    "adhan": "^4.4.6",
+    "electron-store": "^8.2.0",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
+    "vuetify": "^3.7.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "vite": "^8.0.0",
+    "vite-plugin-vuetify": "^2.1.3",
+    "vitest": "^5.1.2",
+    "wait-on": "^8.0.3"
+  }
+}
