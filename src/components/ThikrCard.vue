@@ -45,6 +45,24 @@
 
         <div class="d-flex align-center ga-1" @click.stop>
           <v-btn
+            v-if="item.isCustom"
+            icon="mdi-pencil-outline"
+            size="x-small"
+            variant="text"
+            color="primary"
+            title="تعديل الذكر المخصّص"
+            @click="$emit('edit', item)"
+          />
+          <v-btn
+            v-if="item.isCustom"
+            icon="mdi-delete-outline"
+            size="x-small"
+            variant="text"
+            color="error"
+            title="حذف الذكر المخصّص"
+            @click="$emit('delete', item)"
+          />
+          <v-btn
             v-if="remaining < item.repeat"
             icon="mdi-restart"
             size="x-small"
@@ -142,7 +160,7 @@ const props = defineProps({
   orderIndex: { type: Number, default: null },
 });
 
-const emit = defineEmits(['decrement', 'reset', 'copy', 'toggle-favorite', 'activate']);
+const emit = defineEmits(['decrement', 'reset', 'copy', 'toggle-favorite', 'activate', 'edit', 'delete']);
 
 const copied = ref(false);
 const pulseAnimating = ref(false);
@@ -216,13 +234,15 @@ onUnmounted(() => {
 }
 
 .thikr-card--active {
-  border-color: rgb(var(--v-theme-primary)) !important;
+  border-color: var(--athkar-border-strong) !important;
+  border-inline-start: 4px solid rgb(var(--v-theme-secondary)) !important;
   box-shadow: var(--athkar-shadow-glow) !important;
 }
 
 .thikr-card--done {
-  opacity: 0.78;
-  border-color: rgba(30, 126, 72, 0.25) !important;
+  opacity: 0.86;
+  border-color: rgba(26, 122, 68, 0.28) !important;
+  background: linear-gradient(180deg, rgb(var(--v-theme-surface)) 0%, var(--athkar-emerald-soft) 100%) !important;
 }
 
 .thikr-index-badge {
@@ -253,10 +273,11 @@ onUnmounted(() => {
 }
 
 .counter-btn {
-  min-width: 92px;
-  height: 36px !important;
+  min-width: 96px;
+  height: 38px !important;
   font-variant-numeric: tabular-nums;
-  transition: transform 0.14s ease;
+  box-shadow: 0 4px 12px rgba(15, 77, 46, 0.18);
+  transition: transform 0.14s ease, box-shadow 0.2s ease;
 }
 
 .counter-btn--pulse {

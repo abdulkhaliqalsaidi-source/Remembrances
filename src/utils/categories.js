@@ -10,6 +10,7 @@ export const CATEGORIES = [
   { key: 'travel', label: 'السفر', icon: 'mdi-airplane', tag: 'سفر' },
   { key: 'distress', label: 'الكرب', icon: 'mdi-hand-heart-outline', tag: 'كرب' },
   { key: 'istighfar', label: 'الاستغفار', icon: 'mdi-heart-pulse', tag: 'استغفار' },
+  { key: 'custom', label: 'أدعيتي الخاصة', icon: 'mdi-notebook-heart-outline', tag: 'أدعيتي' },
   { key: 'favorites', label: 'المفضلة', icon: 'mdi-heart', tag: null },
 ];
 

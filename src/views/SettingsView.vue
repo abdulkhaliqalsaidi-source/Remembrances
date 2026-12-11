@@ -245,10 +245,105 @@
               </div>
             </div>
             <div class="text-caption font-weight-bold">نافذة مخصصة</div>
-            <div class="text-caption text-medium-emphasis choice-sub">بطاقة عائمة بزر تم/التالي</div>
+            <div class="text-caption text-medium-emphasis choice-sub">بطاقة عائمة بزر قرأته/التالي</div>
           </div>
         </v-col>
       </v-row>
+
+      <!-- Custom Toast Position & Duration -->
+      <div
+        v-if="settings.notificationStyle === 'custom'"
+        class="setting-panel pa-3 rounded-xl mt-3"
+      >
+        <div class="text-caption font-weight-bold text-primary mb-2">إعدادات النافذة المخصّصة</div>
+        <v-select
+          :model-value="settings.toastConfig?.position || 'bottom-right'"
+          :items="toastPositionOptions"
+          item-title="label"
+          item-value="value"
+          label="موضع ظهور الإشعار"
+          density="compact"
+          variant="outlined"
+          hide-details
+          class="mb-2"
+          @update:model-value="updateNested('toastConfig', { position: $event })"
+        />
+        <div class="text-caption text-medium-emphasis mb-1">مدة بقاء الإشعار</div>
+        <div class="d-flex align-center ga-1 flex-wrap">
+          <v-chip
+            v-for="sec in toastDurationPresets"
+            :key="sec"
+            size="small"
+            :color="(settings.toastConfig?.durationSeconds || 15) === sec ? 'primary' : 'default'"
+            :variant="(settings.toastConfig?.durationSeconds || 15) === sec ? 'flat' : 'tonal'"
+            @click="updateNested('toastConfig', { durationSeconds: sec })"
+          >
+            {{ sec }} ث
+          </v-chip>
+        </div>
+      </div>
+
+      <!-- Islamic Occasions Reminders -->
+      <div class="setting-panel pa-3 rounded-xl mt-3">
+        <div class="d-flex align-center justify-space-between">
+          <div>
+            <div class="text-body-2 font-weight-bold">تذكيرات المناسبات الإسلامية</div>
+            <div class="text-caption text-medium-emphasis">سورة الكهف، الصيام، والأيام البيض</div>
+          </div>
+          <v-switch
+            :model-value="settings.occasionsReminder?.enabled"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('occasionsReminder', { enabled: Boolean($event) })"
+          />
+        </div>
+
+        <div v-if="settings.occasionsReminder?.enabled" class="mt-2 pt-2 panel-inner">
+          <v-switch
+            :model-value="settings.occasionsReminder?.fridayKahf"
+            label="تذكير بسورة الكهف يوم الجمعة"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('occasionsReminder', { fridayKahf: Boolean($event) })"
+          />
+          <v-switch
+            :model-value="settings.occasionsReminder?.fridaySalawat"
+            label="تذكير بالصلاة على النبي ﷺ يوم الجمعة"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('occasionsReminder', { fridaySalawat: Boolean($event) })"
+          />
+          <v-switch
+            :model-value="settings.occasionsReminder?.mondayThursdayFasting"
+            label="تذكير بصيام الإثنين والخميس (ليلتها)"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('occasionsReminder', { mondayThursdayFasting: Boolean($event) })"
+          />
+          <v-switch
+            :model-value="settings.occasionsReminder?.whiteDaysFasting"
+            label="تذكير بصيام الأيام البيض (13–15 هجري)"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('occasionsReminder', { whiteDaysFasting: Boolean($event) })"
+          />
+          <v-text-field
+            :model-value="settings.occasionsReminder?.reminderTime || '09:00'"
+            type="time"
+            label="وقت إرسال تذكير المناسبات"
+            density="compact"
+            variant="outlined"
+            hide-details
+            class="mt-2"
+            @change="updateNested('occasionsReminder', { reminderTime: $event.target.value })"
+          />
+        </div>
+      </div>
     </v-card>
 
     <!-- 2. Quiet Hours & Sound -->
@@ -446,6 +541,51 @@
             @update:model-value="appStore.updateSettings({ startMinimized: Boolean($event) })"
           />
         </div>
+
+        <v-divider class="my-2" />
+
+        <div class="d-flex align-center justify-space-between">
+          <div class="pe-2">
+            <div class="text-body-2 font-weight-bold">كتم الإشعارات في وضع ملء الشاشة</div>
+            <div class="text-caption text-medium-emphasis">إيقاف التنبيهات تلقائياً أثناء العروض والاجتماعات</div>
+          </div>
+          <v-switch
+            :model-value="settings.fullscreenDnd"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="appStore.updateSettings({ fullscreenDnd: Boolean($event) })"
+          />
+        </div>
+
+        <v-divider class="my-2" />
+
+        <div class="d-flex align-center justify-space-between">
+          <div class="pe-2">
+            <div class="text-body-2 font-weight-bold">اختصار لوحة المفاتيح العام</div>
+            <div class="text-caption text-medium-emphasis">إظهار أو إخفاء التطبيق من أي مكان في ويندوز</div>
+          </div>
+          <v-switch
+            :model-value="settings.globalShortcut?.enabled"
+            color="primary"
+            density="compact"
+            hide-details
+            @update:model-value="updateNested('globalShortcut', { enabled: Boolean($event) })"
+          />
+        </div>
+        <v-select
+          v-if="settings.globalShortcut?.enabled"
+          :model-value="settings.globalShortcut?.accelerator || 'CommandOrControl+Alt+A'"
+          :items="shortcutPresets"
+          item-title="label"
+          item-value="value"
+          label="مفاتيح الاختصار"
+          density="compact"
+          variant="outlined"
+          hide-details
+          class="mt-2"
+          @update:model-value="updateNested('globalShortcut', { accelerator: $event })"
+        />
       </div>
 
       <v-row dense>
@@ -511,6 +651,21 @@ const randomPresets = [
   { value: 15, label: '15 د' },
   { value: 30, label: '30 د' },
   { value: 60, label: '60 د' },
+];
+
+const toastPositionOptions = [
+  { value: 'bottom-right', label: 'أسفل يمين الشاشة' },
+  { value: 'bottom-left', label: 'أسفل يسار الشاشة' },
+  { value: 'top-right', label: 'أعلى يمين الشاشة' },
+  { value: 'top-left', label: 'أعلى يسار الشاشة' },
+];
+
+const toastDurationPresets = [5, 10, 15, 30, 60];
+
+const shortcutPresets = [
+  { value: 'CommandOrControl+Alt+A', label: 'Ctrl + Alt + A' },
+  { value: 'CommandOrControl+Shift+A', label: 'Ctrl + Shift + A' },
+  { value: 'Alt+Z', label: 'Alt + Z' },
 ];
 
 const statusInfo = computed(() => {

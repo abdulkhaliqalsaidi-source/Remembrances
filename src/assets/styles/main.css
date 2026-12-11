@@ -3,38 +3,52 @@
   --athkar-ui-font: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --athkar-arabic-font: 'Amiri', 'Traditional Arabic', serif;
 
-  /* Default Light Manuscript Tokens */
-  --athkar-border: rgba(20, 83, 51, 0.11);
-  --athkar-border-strong: rgba(20, 83, 51, 0.24);
-  --athkar-gold-border: rgba(184, 135, 40, 0.26);
-  --athkar-emerald-soft: rgba(20, 83, 51, 0.08);
-  --athkar-gold-soft: rgba(184, 135, 40, 0.11);
-  --athkar-glass-bg: rgba(255, 253, 248, 0.88);
-  --athkar-dock-bg: rgba(255, 253, 248, 0.94);
-  --athkar-shadow-sm: 0 2px 10px rgba(17, 46, 30, 0.05), 0 1px 2px rgba(17, 46, 30, 0.04);
-  --athkar-shadow-md: 0 8px 24px rgba(17, 46, 30, 0.08), 0 2px 6px rgba(17, 46, 30, 0.04);
-  --athkar-shadow-glow: 0 0 0 3px rgba(20, 83, 51, 0.12), 0 8px 24px rgba(20, 83, 51, 0.12);
-  --athkar-active-chip-bg: #145333;
+  /* Illuminated Andalusian Sanctuary — Light Tokens */
+  --athkar-border: rgba(15, 77, 46, 0.1);
+  --athkar-border-strong: rgba(15, 77, 46, 0.22);
+  --athkar-gold-border: rgba(181, 131, 29, 0.3);
+  --athkar-emerald-soft: rgba(15, 77, 46, 0.065);
+  --athkar-gold-soft: rgba(181, 131, 29, 0.095);
+  --athkar-glass-bg: rgba(255, 253, 249, 0.82);
+  --athkar-dock-bg: rgba(255, 253, 249, 0.9);
+  --athkar-surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --athkar-shadow-sm: 0 2px 12px rgba(13, 42, 26, 0.045), 0 1px 2px rgba(13, 42, 26, 0.035);
+  --athkar-shadow-md: 0 14px 34px rgba(11, 44, 27, 0.13), 0 4px 10px rgba(11, 44, 27, 0.06);
+  --athkar-shadow-glow: 0 0 0 2.5px rgba(15, 77, 46, 0.14), 0 12px 28px rgba(15, 77, 46, 0.11);
+  --athkar-active-chip-bg: linear-gradient(135deg, #0f4d2e 0%, #1a6b42 100%);
   --athkar-active-chip-fg: #ffffff;
-  --athkar-hero-bg: linear-gradient(135deg, #12482c 0%, #1a633d 55%, #134a2e 100%);
+  --athkar-hero-bg:
+    radial-gradient(circle at 12% 18%, rgba(242, 210, 122, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 88% 85%, rgba(31, 122, 77, 0.38) 0%, transparent 50%),
+    linear-gradient(135deg, #0a351f 0%, #124f30 52%, #0c3b23 100%);
   --athkar-hero-fg: #ffffff;
+  --athkar-canvas-glow:
+    radial-gradient(ellipse 75% 40% at 50% 0%, rgba(181, 131, 29, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 35% at 85% 100%, rgba(15, 77, 46, 0.07) 0%, transparent 60%);
 }
 
 .v-theme--athkarDark {
-  --athkar-border: rgba(207, 228, 213, 0.11);
-  --athkar-border-strong: rgba(78, 184, 131, 0.34);
-  --athkar-gold-border: rgba(226, 189, 93, 0.26);
-  --athkar-emerald-soft: rgba(78, 184, 131, 0.13);
-  --athkar-gold-soft: rgba(226, 189, 93, 0.12);
-  --athkar-glass-bg: rgba(19, 32, 26, 0.88);
-  --athkar-dock-bg: rgba(19, 32, 26, 0.94);
-  --athkar-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
-  --athkar-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
-  --athkar-shadow-glow: 0 0 0 3px rgba(78, 184, 131, 0.18), 0 10px 26px rgba(0, 0, 0, 0.35);
-  --athkar-active-chip-bg: #4eb883;
-  --athkar-active-chip-fg: #081c11;
-  --athkar-hero-bg: linear-gradient(135deg, #0f2f1f 0%, #184930 55%, #112e20 100%);
-  --athkar-hero-fg: #f4f7f5;
+  --athkar-border: rgba(214, 234, 220, 0.09);
+  --athkar-border-strong: rgba(82, 196, 138, 0.32);
+  --athkar-gold-border: rgba(230, 194, 101, 0.28);
+  --athkar-emerald-soft: rgba(82, 196, 138, 0.11);
+  --athkar-gold-soft: rgba(230, 194, 101, 0.1);
+  --athkar-glass-bg: rgba(12, 24, 18, 0.82);
+  --athkar-dock-bg: rgba(14, 28, 21, 0.9);
+  --athkar-surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --athkar-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.32);
+  --athkar-shadow-md: 0 16px 38px rgba(0, 0, 0, 0.5);
+  --athkar-shadow-glow: 0 0 0 2.5px rgba(82, 196, 138, 0.22), 0 14px 30px rgba(0, 0, 0, 0.44);
+  --athkar-active-chip-bg: linear-gradient(135deg, #43b57c 0%, #63d199 100%);
+  --athkar-active-chip-fg: #05180d;
+  --athkar-hero-bg:
+    radial-gradient(circle at 14% 20%, rgba(230, 194, 101, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 86% 84%, rgba(82, 196, 138, 0.18) 0%, transparent 50%),
+    linear-gradient(135deg, #092216 0%, #113b26 52%, #0a2518 100%);
+  --athkar-hero-fg: #f4f8f5;
+  --athkar-canvas-glow:
+    radial-gradient(ellipse 75% 40% at 50% 0%, rgba(230, 194, 101, 0.07) 0%, transparent 65%),
+    radial-gradient(ellipse 65% 40% at 15% 95%, rgba(82, 196, 138, 0.06) 0%, transparent 60%);
 }
 
 html,
@@ -51,18 +65,23 @@ body {
   font-family: var(--athkar-ui-font) !important;
 }
 
+.sanctuary-main {
+  background-image: var(--athkar-canvas-glow) !important;
+  background-attachment: fixed;
+}
+
 .app-content-frame {
   max-width: 780px;
   margin: 0 auto;
   width: 100%;
-  padding-bottom: 18px;
+  padding-bottom: 84px;
 }
 
-/* Architectural elevated surfaces replacing flat Material cards */
+/* Architectural elevated surfaces with subtle inner light */
 .athkar-surface-card {
   border: 1px solid var(--athkar-border) !important;
-  box-shadow: var(--athkar-shadow-sm) !important;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
+  box-shadow: var(--athkar-shadow-sm), var(--athkar-surface-highlight) !important;
+  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .athkar-hero-card {
@@ -70,36 +89,55 @@ body {
   overflow: hidden;
   background: var(--athkar-hero-bg) !important;
   color: var(--athkar-hero-fg) !important;
-  border: 1px solid rgba(226, 189, 93, 0.24) !important;
-  box-shadow: var(--athkar-shadow-md) !important;
+  border: 1px solid rgba(238, 202, 107, 0.32) !important;
+  box-shadow: var(--athkar-shadow-md), inset 0 1px 0 rgba(255, 244, 212, 0.22) !important;
+}
+
+.athkar-hero-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.06) 0%, transparent 42%, rgba(242, 210, 122, 0.05) 100%);
 }
 
 .hero-gold-pill {
-  background-color: #f0cb69 !important;
-  color: #123620 !important;
+  background: linear-gradient(135deg, #f5d87e 0%, #dfb249 100%) !important;
+  color: #10321d !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
 
 /* Classical Arabic Quranic / Athkar typography */
 .athkar-text {
   font-family: var(--athkar-arabic-font) !important;
-  font-size: calc(1.38rem * var(--athkar-font-scale));
-  line-height: 2.18;
+  font-size: calc(1.42rem * var(--athkar-font-scale));
+  line-height: 2.26;
   letter-spacing: 0;
   user-select: text;
 }
 
 .athkar-virtue {
-  font-size: calc(0.87rem * var(--athkar-font-scale));
-  line-height: 1.78;
+  font-size: calc(0.86rem * var(--athkar-font-scale));
+  line-height: 1.82;
 }
 
 .athkar-source {
-  font-size: calc(0.78rem * var(--athkar-font-scale));
+  font-size: calc(0.76rem * var(--athkar-font-scale));
   line-height: 1.5;
 }
 
 .num-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle breathing status dot */
+@keyframes sanctuaryPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(26, 122, 68, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(26, 122, 68, 0);
+  }
 }
 
 /* Smooth subtle scrollbars */
@@ -113,20 +151,20 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(20, 83, 51, 0.22);
+  background: rgba(15, 77, 46, 0.2);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 83, 51, 0.42);
+  background: rgba(15, 77, 46, 0.4);
 }
 
 .v-theme--athkarDark ::-webkit-scrollbar-thumb {
-  background: rgba(78, 184, 131, 0.24);
+  background: rgba(82, 196, 138, 0.22);
 }
 
 .v-theme--athkarDark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(78, 184, 131, 0.44);
+  background: rgba(82, 196, 138, 0.42);
 }
 
 /* Gentle card & route transitions */
@@ -148,12 +186,12 @@ body {
 
 .view-fade-enter-active,
 .view-fade-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .view-fade-enter-from {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(5px);
 }
 
 .view-fade-leave-to {

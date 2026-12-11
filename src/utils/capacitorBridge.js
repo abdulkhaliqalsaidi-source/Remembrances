@@ -1,0 +1,697 @@
+import * as adhan from 'adhan';
+import builtInAthkar from '../../data/athkar.json';
+
+const STORAGE_PREFIX = 'athkar_cap_v1_';
+
+const CITIES = [
+  { key: 'makkah', name: 'مكة المكرمة', country: 'السعودية', latitude: 21.4225, longitude: 39.8262, method: 'UmmAlQura' },
+  { key: 'madinah', name: 'المدينة المنورة', country: 'السعودية', latitude: 24.4672, longitude: 39.6111, method: 'UmmAlQura' },
+  { key: 'riyadh', name: 'الرياض', country: 'السعودية', latitude: 24.7136, longitude: 46.6753, method: 'UmmAlQura' },
+  { key: 'jeddah', name: 'جدة', country: 'السعودية', latitude: 21.5433, longitude: 39.1728, method: 'UmmAlQura' },
+  { key: 'dammam', name: 'الدمام', country: 'السعودية', latitude: 26.4207, longitude: 50.0888, method: 'UmmAlQura' },
+  { key: 'cairo', name: 'القاهرة', country: 'مصر', latitude: 30.0444, longitude: 31.2357, method: 'Egyptian' },
+  { key: 'alexandria', name: 'الإسكندرية', country: 'مصر', latitude: 31.2001, longitude: 29.9187, method: 'Egyptian' },
+  { key: 'jerusalem', name: 'القدس', country: 'فلسطين', latitude: 31.7683, longitude: 35.2137, method: 'MuslimWorldLeague' },
+  { key: 'amman', name: 'عمّان', country: 'الأردن', latitude: 31.9454, longitude: 35.9284, method: 'MuslimWorldLeague' },
+  { key: 'dubai', name: 'دبي', country: 'الإمارات', latitude: 25.2048, longitude: 55.2708, method: 'Dubai' },
+  { key: 'abudhabi', name: 'أبوظبي', country: 'الإمارات', latitude: 24.4539, longitude: 54.3773, method: 'Dubai' },
+  { key: 'doha', name: 'الدوحة', country: 'قطر', latitude: 25.2854, longitude: 51.5310, method: 'Qatar' },
+  { key: 'kuwait', name: 'الكويت', country: 'الكويت', latitude: 29.3759, longitude: 47.9774, method: 'Kuwait' },
+  { key: 'manama', name: 'المنامة', country: 'البحرين', latitude: 26.2285, longitude: 50.5860, method: 'UmmAlQura' },
+  { key: 'muscat', name: 'مسقط', country: 'عُمان', latitude: 23.5880, longitude: 58.3829, method: 'UmmAlQura' },
+  { key: 'baghdad', name: 'بغداد', country: 'العراق', latitude: 33.3152, longitude: 44.3661, method: 'MuslimWorldLeague' },
+  { key: 'damascus', name: 'دمشق', country: 'سوريا', latitude: 33.5138, longitude: 36.2765, method: 'MuslimWorldLeague' },
+  { key: 'beirut', name: 'بيروت', country: 'لبنان', latitude: 33.8938, longitude: 35.5018, method: 'MuslimWorldLeague' },
+  { key: 'rabat', name: 'الرباط', country: 'المغرب', latitude: 34.0209, longitude: -6.8416, method: 'MuslimWorldLeague' },
+  { key: 'casablanca', name: 'الدار البيضاء', country: 'المغرب', latitude: 33.5731, longitude: -7.5898, method: 'MuslimWorldLeague' },
+  { key: 'tunis', name: 'تونس', country: 'تونس', latitude: 36.8065, longitude: 10.1815, method: 'MuslimWorldLeague' },
+  { key: 'algiers', name: 'الجزائر', country: 'الجزائر', latitude: 36.7538, longitude: 3.0588, method: 'MuslimWorldLeague' },
+  { key: 'khartoum', name: 'الخرطوم', country: 'السودان', latitude: 15.5007, longitude: 32.5599, method: 'Egyptian' },
+  { key: 'sanaa', name: 'صنعاء', country: 'اليمن', latitude: 15.3694, longitude: 44.1910, method: 'UmmAlQura' },
+  { key: 'istanbul', name: 'إسطنبول', country: 'تركيا', latitude: 41.0082, longitude: 28.9784, method: 'Turkey' },
+  { key: 'kualalumpur', name: 'كوالالمبور', country: 'ماليزيا', latitude: 3.1390, longitude: 101.6869, method: 'Singapore' },
+  { key: 'jakarta', name: 'جاكرتا', country: 'إندونيسيا', latitude: -6.2088, longitude: 106.8456, method: 'Singapore' },
+  { key: 'london', name: 'لندن', country: 'المملكة المتحدة', latitude: 51.5072, longitude: -0.1276, method: 'MoonsightingCommittee' },
+  { key: 'paris', name: 'باريس', country: 'فرنسا', latitude: 48.8566, longitude: 2.3522, method: 'MuslimWorldLeague' },
+  { key: 'newyork', name: 'نيويورك', country: 'الولايات المتحدة', latitude: 40.7128, longitude: -74.0060, method: 'NorthAmerica' },
+  { key: 'toronto', name: 'تورنتو', country: 'كندا', latitude: 43.6532, longitude: -79.3832, method: 'NorthAmerica' },
+];
+
+const CALCULATION_METHODS = [
+  { key: 'UmmAlQura', label: 'أم القرى (مكة المكرمة)' },
+  { key: 'Egyptian', label: 'الهيئة المصرية العامة للمساحة' },
+  { key: 'MuslimWorldLeague', label: 'رابطة العالم الإسلامي' },
+  { key: 'Kuwait', label: 'وزارة الأوقاف الكويتية' },
+  { key: 'Qatar', label: 'تقويم قطر' },
+  { key: 'Dubai', label: 'دبي' },
+  { key: 'Turkey', label: 'رئاسة الشؤون الدينية التركية' },
+  { key: 'Karachi', label: 'جامعة العلوم الإسلامية بكراتشي' },
+  { key: 'NorthAmerica', label: 'الجمعية الإسلامية بأمريكا الشمالية (ISNA)' },
+  { key: 'MoonsightingCommittee', label: 'لجنة تحري الهلال' },
+  { key: 'Singapore', label: 'سنغافورة وماليزيا' },
+];
+
+const DEFAULT_SETTINGS = {
+  theme: 'system',
+  fontScale: 2,
+  autoLaunch: false,
+  startMinimized: false,
+  notificationStyle: 'native',
+  toastConfig: { position: 'bottom-right', durationSeconds: 15 },
+  soundEnabled: true,
+  soundTone: 'calm',
+  randomReminder: { enabled: true, intervalMinutes: 15 },
+  morningEveningReminder: { enabled: true, morningTime: '06:00', eveningTime: '17:00' },
+  postPrayerReminder: {
+    enabled: false,
+    delayMinutes: 10,
+    prePrayerEnabled: false,
+    prePrayerMinutes: 10,
+    adhanAlertEnabled: false,
+    cityKey: 'makkah',
+    cityName: 'مكة المكرمة',
+    latitude: 21.4225,
+    longitude: 39.8262,
+    calculationMethod: 'UmmAlQura',
+    madhab: 'Shafi',
+  },
+  occasionsReminder: {
+    enabled: true,
+    fridayKahf: true,
+    fridaySalawat: true,
+    mondayThursdayFasting: false,
+    whiteDaysFasting: false,
+    reminderTime: '09:00',
+  },
+  quietHours: { enabled: true, start: '23:00', end: '05:00' },
+  globalShortcut: { enabled: false, accelerator: 'CommandOrControl+Alt+A' },
+  fullscreenDnd: false,
+  pauseUntil: null,
+};
+
+function todayKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDays(dateKey, delta) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return todayKey(new Date(y, m - 1, d + delta));
+}
+
+function readJSON(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PREFIX + key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJSON(key, value) {
+  try {
+    window.localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function deepMerge(target, source) {
+  const out = { ...target };
+  for (const [k, v] of Object.entries(source || {})) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+      out[k] = deepMerge(out[k], v);
+    } else if (v !== undefined) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function computeStreaks(dailyActivity, curKey) {
+  const activeDates = Object.entries(dailyActivity || {})
+    .filter(([, e]) => e && ((e.athkarCompleted || 0) > 0 || (e.tasbihCount || 0) > 0))
+    .map(([dk]) => dk)
+    .sort();
+  if (activeDates.length === 0) return { currentStreak: 0, bestStreak: 0, lastActiveDate: null };
+
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (const dk of activeDates) {
+    run = prev && addDays(prev, 1) === dk ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = dk;
+  }
+  const lastActiveDate = activeDates[activeDates.length - 1];
+  const yesterday = addDays(curKey, -1);
+  let current = 0;
+  if (lastActiveDate === curKey || lastActiveDate === yesterday) {
+    const set = new Set(activeDates);
+    let cursor = lastActiveDate;
+    while (set.has(cursor)) {
+      current += 1;
+      cursor = addDays(cursor, -1);
+    }
+  }
+  return { currentStreak: current, bestStreak: best, lastActiveDate };
+}
+
+function getHijriDay(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric' }).formatToParts(date);
+    const val = parts.find((p) => p.type === 'day')?.value || '';
+    const num = parseInt(val.replace(/[^\d]/g, ''), 10);
+    return Number.isFinite(num) ? num : null;
+  } catch {
+    return null;
+  }
+}
+
+function computeTodayOccasions(date, cfg) {
+  if (!cfg?.enabled) return [];
+  const list = [];
+  const wd = date.getDay();
+  const hDay = getHijriDay(date);
+
+  if (wd === 5) {
+    if (cfg.fridayKahf) {
+      list.push({
+        key: 'friday-kahf',
+        title: 'نور ما بين الجمعتين • سورة الكهف',
+        body: 'لا تنسَ قراءة سورة الكهف اليوم؛ مَن قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين.',
+        badge: 'يوم الجمعة',
+      });
+    }
+    if (cfg.fridaySalawat) {
+      list.push({
+        key: 'friday-salawat',
+        title: 'أكثروا من الصلاة على النبي ﷺ',
+        body: 'اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ.',
+        badge: 'الجمعة',
+      });
+    }
+  }
+  if (cfg.mondayThursdayFasting) {
+    if (wd === 0) {
+      list.push({
+        key: 'fasting-monday-eve',
+        title: 'تذكير بصيام يوم الإثنين غداً',
+        body: 'تُعرض الأعمال يوم الإثنين والخميس؛ نوّي صيام غدٍ الإثنين احتساباً للأجر.',
+        badge: 'سنة الصيام',
+      });
+    } else if (wd === 3) {
+      list.push({
+        key: 'fasting-thursday-eve',
+        title: 'تذكير بصيام يوم الخميس غداً',
+        body: 'تُعرض الأعمال يوم الإثنين والخميس؛ نوّي صيام غدٍ الخميس احتساباً للأجر.',
+        badge: 'سنة الصيام',
+      });
+    }
+  }
+  if (cfg.whiteDaysFasting && hDay) {
+    if (hDay === 12) {
+      list.push({
+        key: 'white-days-eve',
+        title: 'غداً تبدأ الأيام البيض (13–15 هجري)',
+        body: 'صيام ثلاثة أيام من كل شهر صيام الدهر كله.',
+        badge: 'الأيام البيض',
+      });
+    } else if (hDay >= 13 && hDay <= 15) {
+      list.push({
+        key: `white-day-${hDay}`,
+        title: `اليوم ${hDay} هجري • من الأيام البيض`,
+        body: 'اليوم من الأيام البيض؛ تقبّل الله صيامك وطاعتك.',
+        badge: 'الأيام البيض',
+      });
+    }
+  }
+  return list;
+}
+
+function isCapacitorNative() {
+  return Boolean(
+    typeof window !== 'undefined' &&
+      window.Capacitor &&
+      typeof window.Capacitor.isNativePlatform === 'function' &&
+      window.Capacitor.isNativePlatform()
+  );
+}
+
+async function getLocalNotificationsPlugin() {
+  if (!isCapacitorNative()) return null;
+  try {
+    const mod = await import('@capacitor/local-notifications');
+    return mod.LocalNotifications || null;
+  } catch {
+    return null;
+  }
+}
+
+export function createCapacitorBridge() {
+  const listeners = new Map();
+
+  function emit(channel, payload) {
+    const set = listeners.get(channel);
+    if (!set) return;
+    for (const cb of set) {
+      try {
+        cb(payload);
+      } catch {
+        // Ignore subscriber error
+      }
+    }
+  }
+
+  function subscribe(channel, cb) {
+    if (typeof cb !== 'function') return () => {};
+    if (!listeners.has(channel)) listeners.set(channel, new Set());
+    listeners.get(channel).add(cb);
+    return () => listeners.get(channel)?.delete(cb);
+  }
+
+  function loadSettings() {
+    return deepMerge(DEFAULT_SETTINGS, readJSON('settings', {}));
+  }
+
+  function loadStats() {
+    const saved = readJSON('stats', { dailyActivity: {}, bestStreak: 0 });
+    const dailyActivity = saved.dailyActivity && typeof saved.dailyActivity === 'object' ? saved.dailyActivity : {};
+    const streaks = computeStreaks(dailyActivity, todayKey());
+    return {
+      dailyActivity,
+      currentStreak: streaks.currentStreak,
+      bestStreak: Math.max(streaks.bestStreak, Number(saved.bestStreak) || 0),
+      lastActiveDate: streaks.lastActiveDate,
+    };
+  }
+
+  function recordActivity({ athkarCompleted, tasbihCount }) {
+    const cur = loadStats();
+    const tk = todayKey();
+    const prev = cur.dailyActivity[tk] || { athkarCompleted: 0, tasbihCount: 0 };
+    const dailyActivity = {
+      ...cur.dailyActivity,
+      [tk]: {
+        athkarCompleted: typeof athkarCompleted === 'number' ? athkarCompleted : prev.athkarCompleted || 0,
+        tasbihCount: typeof tasbihCount === 'number' ? tasbihCount : prev.tasbihCount || 0,
+      },
+    };
+    const streaks = computeStreaks(dailyActivity, tk);
+    const next = {
+      dailyActivity,
+      currentStreak: streaks.currentStreak,
+      bestStreak: Math.max(streaks.bestStreak, cur.bestStreak || 0),
+      lastActiveDate: streaks.lastActiveDate,
+    };
+    writeJSON('stats', next);
+    emit('stats:updated', next);
+    return next;
+  }
+
+  function calcPrayerTimes(params) {
+    const settings = loadSettings();
+    const cfg = params ? { ...settings.postPrayerReminder, ...params } : settings.postPrayerReminder;
+    const now = new Date();
+    const coords = new adhan.Coordinates(Number(cfg.latitude) || 21.4225, Number(cfg.longitude) || 39.8262);
+    const factory = adhan.CalculationMethod[cfg.calculationMethod] || adhan.CalculationMethod.UmmAlQura;
+    const calcParams = factory();
+    calcParams.madhab = cfg.madhab === 'Hanafi' ? adhan.Madhab.Hanafi : adhan.Madhab.Shafi;
+
+    const pt = new adhan.PrayerTimes(coords, now, calcParams);
+    const current = pt.currentPrayer(now);
+    let next = pt.nextPrayer(now);
+    let nextTime = next !== adhan.Prayer.None ? pt.timeForPrayer(next) : null;
+    if (!nextTime) {
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      const tPt = new adhan.PrayerTimes(coords, tomorrow, calcParams);
+      next = adhan.Prayer.Fajr;
+      nextTime = tPt.fajr;
+    }
+
+    return {
+      dateISO: now.toISOString(),
+      cityName: cfg.cityName || 'مكة المكرمة',
+      calculationMethod: cfg.calculationMethod || 'UmmAlQura',
+      madhab: cfg.madhab || 'Shafi',
+      times: {
+        fajr: pt.fajr.toISOString(),
+        sunrise: pt.sunrise.toISOString(),
+        dhuhr: pt.dhuhr.toISOString(),
+        asr: pt.asr.toISOString(),
+        maghrib: pt.maghrib.toISOString(),
+        isha: pt.isha.toISOString(),
+      },
+      currentPrayer: current,
+      nextPrayer: next,
+      nextPrayerTime: nextTime.toISOString(),
+    };
+  }
+
+  async function syncAndroidNotifications(settings = loadSettings()) {
+    const plugin = await getLocalNotificationsPlugin();
+    if (!plugin) return;
+    try {
+      const perm = await plugin.checkPermissions();
+      if (perm.display !== 'granted') {
+        const req = await plugin.requestPermissions();
+        if (req.display !== 'granted') return;
+      }
+
+      const pending = await plugin.getPending();
+      if (pending?.notifications?.length) {
+        await plugin.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+      }
+
+      if (settings.pauseUntil && Number(settings.pauseUntil) > Date.now()) return;
+
+      const toSchedule = [];
+      const custom = readJSON('customAthkar', []).filter((x) => x && x.includeInReminders !== false);
+      const pool = [...custom, ...(Array.isArray(builtInAthkar) ? builtInAthkar : [])];
+      const pickRandom = () => pool[Math.floor(Math.random() * pool.length)] || { text: 'سبحان الله وبحمده' };
+
+      // 1) Periodic random reminders (schedule next 8 upcoming alerts)
+      if (settings.randomReminder?.enabled) {
+        const mins = Math.max(1, Number(settings.randomReminder.intervalMinutes) || 15);
+        for (let i = 1; i <= 8; i += 1) {
+          const item = pickRandom();
+          toSchedule.push({
+            id: 100 + i,
+            title: 'أذكار المسلم',
+            body: item.text.slice(0, 140),
+            schedule: { at: new Date(Date.now() + i * mins * 60 * 1000), allowWhileIdle: true },
+          });
+        }
+      }
+
+      // 2) Morning & Evening daily schedules
+      if (settings.morningEveningReminder?.enabled) {
+        const [mh, mm] = String(settings.morningEveningReminder.morningTime || '06:00').split(':').map(Number);
+        const [eh, em] = String(settings.morningEveningReminder.eveningTime || '17:00').split(':').map(Number);
+        if (Number.isFinite(mh) && Number.isFinite(mm)) {
+          toSchedule.push({
+            id: 201,
+            title: 'أذكار الصباح',
+            body: 'حان وقت قراءة أذكار الصباح — ألا بذكر الله تطمئن القلوب.',
+            schedule: { on: { hour: mh, minute: mm }, repeats: true, allowWhileIdle: true },
+          });
+        }
+        if (Number.isFinite(eh) && Number.isFinite(em)) {
+          toSchedule.push({
+            id: 202,
+            title: 'أذكار المساء',
+            body: 'حان وقت قراءة أذكار المساء — أمسينا وأمسى الملك لله.',
+            schedule: { on: { hour: eh, minute: em }, repeats: true, allowWhileIdle: true },
+          });
+        }
+      }
+
+      // 3) Prayer alerts for today's remaining prayers
+      const pCfg = settings.postPrayerReminder || {};
+      if (pCfg.enabled || pCfg.prePrayerEnabled || pCfg.adhanAlertEnabled) {
+        const pt = calcPrayerTimes();
+        const labels = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+        let nid = 300;
+        for (const [key, label] of Object.entries(labels)) {
+          const ms = new Date(pt.times[key]).getTime();
+          if (pCfg.prePrayerEnabled) {
+            const at = ms - (Number(pCfg.prePrayerMinutes) || 10) * 60000;
+            if (at > Date.now()) {
+              toSchedule.push({
+                id: nid++,
+                title: `اقترب موعد صلاة ${label}`,
+                body: `بقي ${pCfg.prePrayerMinutes || 10} دقائق على أذان ${label}.`,
+                schedule: { at: new Date(at), allowWhileIdle: true },
+              });
+            }
+          }
+          if (pCfg.adhanAlertEnabled && ms > Date.now()) {
+            toSchedule.push({
+              id: nid++,
+              title: `حان الآن موعد أذان ${label}`,
+              body: `حيَّ على الصلاة، حيَّ على الفلاح — ${pCfg.cityName || 'مكة المكرمة'}.`,
+              schedule: { at: new Date(ms), allowWhileIdle: true },
+            });
+          }
+          if (pCfg.enabled) {
+            const at = ms + (Number(pCfg.delayMinutes) || 10) * 60000;
+            if (at > Date.now()) {
+              toSchedule.push({
+                id: nid++,
+                title: `أذكار بعد صلاة ${label}`,
+                body: 'أستغفر الله (ثلاثاً)، اللهم أنت السلام ومنك السلام.',
+                schedule: { at: new Date(at), allowWhileIdle: true },
+              });
+            }
+          }
+        }
+      }
+
+      if (toSchedule.length > 0) {
+        await plugin.schedule({ notifications: toSchedule });
+      }
+    } catch {
+      // Ignore notification scheduling errors
+    }
+  }
+
+  return {
+    getAppInfo: async () => ({
+      version: '1.0.0',
+      isPackaged: isCapacitorNative(),
+      platform: isCapacitorNative() ? 'android' : 'web',
+      logPath: '',
+    }),
+    hideWindow: async () => true,
+    showWindow: async () => true,
+    minimizeWindow: async () => true,
+
+    getAthkar: async () => {
+      const custom = readJSON('customAthkar', []);
+      return [...custom, ...(Array.isArray(builtInAthkar) ? builtInAthkar : [])];
+    },
+    getCustomAthkar: async () => readJSON('customAthkar', []),
+    addCustomThikr: async (input) => {
+      const list = readJSON('customAthkar', []);
+      const item = {
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        category: 'custom',
+        text: String(input?.text || '').trim(),
+        repeat: Math.max(1, Math.min(1000, Math.floor(Number(input?.repeat) || 1))),
+        virtue: String(input?.virtue || '').trim(),
+        source: String(input?.source || '').trim() || 'ذكر مخصّص',
+        tags: ['أدعيتي'],
+        isCustom: true,
+        includeInReminders: input?.includeInReminders !== false,
+        createdAt: new Date().toISOString(),
+      };
+      writeJSON('customAthkar', [item, ...list]);
+      syncAndroidNotifications();
+      return item;
+    },
+    updateCustomThikr: async (id, patch) => {
+      const list = readJSON('customAthkar', []);
+      let updated = null;
+      const next = list.map((it) => {
+        if (it.id !== id) return it;
+        updated = {
+          ...it,
+          ...patch,
+          repeat: Math.max(1, Math.min(1000, Math.floor(Number(patch?.repeat ?? it.repeat) || 1))),
+        };
+        return updated;
+      });
+      writeJSON('customAthkar', next);
+      syncAndroidNotifications();
+      return updated;
+    },
+    deleteCustomThikr: async (id) => {
+      const list = readJSON('customAthkar', []).filter((it) => it.id !== id);
+      writeJSON('customAthkar', list);
+      syncAndroidNotifications();
+      return list;
+    },
+
+    getSettings: async () => loadSettings(),
+    updateSettings: async (partial) => {
+      const merged = deepMerge(loadSettings(), partial || {});
+      writeJSON('settings', merged);
+      emit('settings:updated', merged);
+      syncAndroidNotifications(merged);
+      return merged;
+    },
+    exportSettingsBackup: async () => {
+      const backup = {
+        app: 'athkar-app',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        settings: loadSettings(),
+        favorites: readJSON('favorites', []),
+        customAthkar: readJSON('customAthkar', []),
+        tasbih: readJSON('tasbih', {}),
+        stats: loadStats(),
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `athkar-backup-${todayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return { canceled: false };
+    },
+    importSettingsBackup: async () =>
+      new Promise((resolve, reject) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = async () => {
+          const file = input.files?.[0];
+          if (!file) return resolve({ canceled: true });
+          try {
+            const parsed = JSON.parse(await file.text());
+            if (!parsed || parsed.app !== 'athkar-app') {
+              throw new Error('ملف النسخة الاحتياطية غير صالح');
+            }
+            const merged = deepMerge(DEFAULT_SETTINGS, parsed.settings || {});
+            writeJSON('settings', merged);
+            if (Array.isArray(parsed.favorites)) writeJSON('favorites', parsed.favorites);
+            if (Array.isArray(parsed.customAthkar)) writeJSON('customAthkar', parsed.customAthkar);
+            if (parsed.tasbih) writeJSON('tasbih', parsed.tasbih);
+            if (parsed.stats) writeJSON('stats', parsed.stats);
+            emit('settings:updated', merged);
+            resolve({ canceled: false, settings: merged });
+          } catch (err) {
+            reject(err);
+          }
+        };
+        input.click();
+      }),
+
+    getProgress: async () => {
+      const tk = todayKey();
+      const saved = readJSON('progress', { date: tk, completedIds: [], counts: {} });
+      if (saved.date !== tk) {
+        const reset = { date: tk, completedIds: [], counts: {} };
+        writeJSON('progress', reset);
+        return reset;
+      }
+      return saved;
+    },
+    saveProgress: async (nextProgress) => {
+      const normalized = {
+        date: todayKey(),
+        completedIds: Array.isArray(nextProgress?.completedIds) ? nextProgress.completedIds : [],
+        counts: nextProgress?.counts && typeof nextProgress.counts === 'object' ? nextProgress.counts : {},
+      };
+      writeJSON('progress', normalized);
+      recordActivity({ athkarCompleted: normalized.completedIds.length });
+      return normalized;
+    },
+    getStats: async () => loadStats(),
+    getFavorites: async () => readJSON('favorites', []),
+    toggleFavorite: async (thikrId) => {
+      const set = new Set(readJSON('favorites', []));
+      if (set.has(thikrId)) set.delete(thikrId);
+      else set.add(thikrId);
+      const arr = Array.from(set);
+      writeJSON('favorites', arr);
+      return arr;
+    },
+
+    getTasbih: async () =>
+      readJSON('tasbih', {
+        currentCount: 0,
+        target: 33,
+        phrase: 'سبحان الله',
+        dailyHistory: {},
+        totalAllTime: 0,
+      }),
+    saveTasbih: async (nextTasbih) => {
+      writeJSON('tasbih', nextTasbih);
+      const todayTasbih = Number(nextTasbih?.dailyHistory?.[todayKey()]) || 0;
+      recordActivity({ tasbihCount: todayTasbih });
+      return nextTasbih;
+    },
+
+    getSchedulerStatus: async () => {
+      const s = loadSettings();
+      const paused = Boolean(s.pauseUntil && Number(s.pauseUntil) > Date.now());
+      const mins = Math.max(1, Number(s.randomReminder?.intervalMinutes) || 15);
+      return {
+        paused,
+        pauseUntil: s.pauseUntil || null,
+        inQuietHours: false,
+        nextReminderAt: !paused && s.randomReminder?.enabled ? Date.now() + mins * 60000 : null,
+      };
+    },
+    pauseReminders: async (mode) => {
+      let until = Date.now() + 60 * 60 * 1000;
+      if (mode === 'tomorrow') {
+        const t = new Date();
+        t.setDate(t.getDate() + 1);
+        t.setHours(6, 0, 0, 0);
+        until = t.getTime();
+      }
+      const merged = deepMerge(loadSettings(), { pauseUntil: until });
+      writeJSON('settings', merged);
+      syncAndroidNotifications(merged);
+      return merged;
+    },
+    resumeReminders: async () => {
+      const merged = deepMerge(loadSettings(), { pauseUntil: null });
+      writeJSON('settings', merged);
+      syncAndroidNotifications(merged);
+      return merged;
+    },
+    triggerTestNotification: async () => {
+      const plugin = await getLocalNotificationsPlugin();
+      const pool = Array.isArray(builtInAthkar) ? builtInAthkar : [];
+      const item = pool[Math.floor(Math.random() * pool.length)] || { text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ' };
+      if (plugin) {
+        try {
+          const perm = await plugin.checkPermissions();
+          if (perm.display !== 'granted') await plugin.requestPermissions();
+          await plugin.schedule({
+            notifications: [
+              {
+                id: 999,
+                title: 'أذكار المسلم (إشعار تجريبي)',
+                body: item.text.slice(0, 140),
+                schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true },
+              },
+            ],
+          });
+          return { ok: true };
+        } catch {
+          return { ok: false };
+        }
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('أذكار المسلم (إشعار تجريبي)', { body: item.text.slice(0, 140) });
+        return { ok: true };
+      }
+      return { ok: true };
+    },
+
+    getPrayerTimes: async (params) => calcPrayerTimes(params),
+    getCities: async () => ({ cities: CITIES, methods: CALCULATION_METHODS }),
+    getTodayOccasions: async () => computeTodayOccasions(new Date(), loadSettings().occasionsReminder),
+
+    getToastPayload: async () => null,
+    sendToastAction: async () => true,
+
+    onOpenRoute: (cb) => subscribe('nav:openRoute', cb),
+    onNavigateToThikr: (cb) => subscribe('nav:openThikr', cb),
+    onSettingsUpdated: (cb) => subscribe('settings:updated', cb),
+    onSchedulerUpdated: (cb) => subscribe('scheduler:updated', cb),
+    onToastPayload: (cb) => subscribe('toast:payload', cb),
+    onPlaySound: (cb) => subscribe('sound:play', cb),
+    onProgressUpdated: (cb) => subscribe('progress:updated', cb),
+    onStatsUpdated: (cb) => subscribe('stats:updated', cb),
+  };
+}

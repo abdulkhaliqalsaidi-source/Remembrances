@@ -10,10 +10,11 @@ const athkarData = JSON.parse(
 );
 
 describe('data/athkar.json validation', () => {
-  it('contains exactly 15 authenticated athkar with required schema fields', () => {
+  it('contains complete authenticated athkar across all 10 categories with required schema fields', () => {
     expect(Array.isArray(athkarData)).toBe(true);
-    expect(athkarData).toHaveLength(15);
+    expect(athkarData.length).toBeGreaterThanOrEqual(50);
     const ids = new Set();
+    const categories = new Set();
     for (const item of athkarData) {
       expect(typeof item.id).toBe('string');
       expect(item.id.length).toBeGreaterThan(0);
@@ -21,6 +22,7 @@ describe('data/athkar.json validation', () => {
       ids.add(item.id);
 
       expect(typeof item.category).toBe('string');
+      categories.add(item.category);
       expect(typeof item.text).toBe('string');
       expect(item.text.length).toBeGreaterThan(5);
       expect(typeof item.repeat).toBe('number');
@@ -28,6 +30,21 @@ describe('data/athkar.json validation', () => {
       expect(typeof item.source).toBe('string');
       expect(item.source.length).toBeGreaterThan(0);
       expect(Array.isArray(item.tags)).toBe(true);
+    }
+
+    for (const expectedCat of [
+      'morning',
+      'evening',
+      'after_prayer',
+      'sleep',
+      'wakeup',
+      'home',
+      'food',
+      'travel',
+      'distress',
+      'istighfar',
+    ]) {
+      expect(categories.has(expectedCat)).toBe(true);
     }
   });
 });
@@ -84,5 +101,23 @@ describe('AthkarStore counter and favorites', () => {
     store.selectedCategory = 'all';
     store.searchQuery = 'رضيت بالله ربا';
     expect(store.filteredItems.some((item) => item.id === 'morning-009')).toBe(true);
+  });
+
+  it('adds, updates, and deletes custom user adhkar', async () => {
+    const store = useAthkarStore();
+    const created = await store.addCustomThikr({
+      text: 'اللهم إنك عفو تحب العفو فاعف عني',
+      repeat: 3,
+      virtue: 'دعاء ليلة القدر',
+    });
+    expect(created.isCustom).toBe(true);
+    expect(created.category).toBe('custom');
+    expect(store.itemsForCategory('custom')).toHaveLength(1);
+
+    const updated = await store.updateCustomThikr(created.id, { repeat: 7 });
+    expect(updated.repeat).toBe(7);
+
+    await store.deleteCustomThikr(created.id);
+    expect(store.itemsForCategory('custom')).toHaveLength(0);
   });
 });

@@ -16,6 +16,10 @@ export const useAppStore = defineStore('app', () => {
     autoLaunch: true,
     startMinimized: false,
     notificationStyle: 'native',
+    toastConfig: {
+      position: 'bottom-right',
+      durationSeconds: 15,
+    },
     soundEnabled: true,
     soundTone: 'calm',
     randomReminder: { enabled: true, intervalMinutes: 3 },
@@ -23,6 +27,9 @@ export const useAppStore = defineStore('app', () => {
     postPrayerReminder: {
       enabled: false,
       delayMinutes: 10,
+      prePrayerEnabled: false,
+      prePrayerMinutes: 10,
+      adhanAlertEnabled: false,
       cityKey: 'makkah',
       cityName: 'مكة المكرمة',
       latitude: 21.4225,
@@ -30,7 +37,20 @@ export const useAppStore = defineStore('app', () => {
       calculationMethod: 'UmmAlQura',
       madhab: 'Shafi',
     },
+    occasionsReminder: {
+      enabled: true,
+      fridayKahf: true,
+      fridaySalawat: true,
+      mondayThursdayFasting: false,
+      whiteDaysFasting: false,
+      reminderTime: '09:00',
+    },
     quietHours: { enabled: true, start: '23:00', end: '05:00' },
+    globalShortcut: {
+      enabled: true,
+      accelerator: 'CommandOrControl+Alt+A',
+    },
+    fullscreenDnd: true,
     pauseUntil: null,
   });
 
@@ -47,6 +67,15 @@ export const useAppStore = defineStore('app', () => {
     nextReminderAt: null,
     inQuietHours: false,
   });
+
+  const stats = ref({
+    dailyActivity: {},
+    currentStreak: 0,
+    bestStreak: 0,
+    lastActiveDate: null,
+  });
+
+  const todayOccasions = ref([]);
 
   const snackbar = ref({
     show: false,
@@ -94,19 +123,35 @@ export const useAppStore = defineStore('app', () => {
     const api = getAthkarAPI();
     if (api) {
       try {
-        const [loadedSettings, info, status] = await Promise.all([
+        const [loadedSettings, info, status, loadedStats, loadedOccasions] = await Promise.all([
           api.getSettings(),
           api.getAppInfo(),
           api.getSchedulerStatus(),
+          api.getStats ? api.getStats() : null,
+          api.getTodayOccasions ? api.getTodayOccasions() : [],
         ]);
-        if (loadedSettings) settings.value = loadedSettings;
+        if (loadedSettings) settings.value = { ...settings.value, ...loadedSettings };
         if (info) appInfo.value = info;
         if (status) schedulerStatus.value = status;
+        if (loadedStats) stats.value = loadedStats;
+        if (Array.isArray(loadedOccasions)) todayOccasions.value = loadedOccasions;
       } catch {
         // Ignore initialization errors when running outside Electron
       }
     }
     applyFontScale(settings.value.fontScale);
+  }
+
+  async function refreshOccasions() {
+    const api = getAthkarAPI();
+    if (api && api.getTodayOccasions) {
+      try {
+        const list = await api.getTodayOccasions();
+        if (Array.isArray(list)) todayOccasions.value = list;
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   async function updateSettings(partial) {
@@ -165,10 +210,13 @@ export const useAppStore = defineStore('app', () => {
     settings,
     appInfo,
     schedulerStatus,
+    stats,
+    todayOccasions,
     snackbar,
     resolvedThemeName,
     isPaused,
     init,
+    refreshOccasions,
     updateSettings,
     pauseReminders,
     resumeReminders,

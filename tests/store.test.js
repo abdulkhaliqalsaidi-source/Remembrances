@@ -55,4 +55,42 @@ describe('Store backup export/import, defaults & daily reset', () => {
     expect(nextDayProgress.completedIds).toEqual([]);
     expect(nextDayProgress.counts).toEqual({});
   });
+
+  it('supports custom adhkar CRUD and includes them in backup export/import', () => {
+    const added = storeModule.addCustomThikr({
+      text: 'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار',
+      repeat: 3,
+      includeInReminders: true,
+    });
+    expect(added.isCustom).toBe(true);
+    expect(storeModule.getCustomAthkar()).toHaveLength(1);
+
+    const updated = storeModule.updateCustomThikr(added.id, { repeat: 5, includeInReminders: false });
+    expect(updated.repeat).toBe(5);
+    expect(updated.includeInReminders).toBe(false);
+
+    const backup = storeModule.exportBackup();
+    expect(backup.customAthkar).toHaveLength(1);
+
+    storeModule.deleteCustomThikr(added.id);
+    expect(storeModule.getCustomAthkar()).toHaveLength(0);
+
+    storeModule.importBackup(backup);
+    expect(storeModule.getCustomAthkar()).toHaveLength(1);
+  });
+
+  it('tracks daily streaks and marks thikr completed cleanly', () => {
+    const day1 = new Date(2026, 4, 10, 10, 0);
+    const day2 = new Date(2026, 4, 11, 10, 0);
+    const day3 = new Date(2026, 4, 12, 10, 0);
+
+    storeModule.markThikrCompleted('morning-001', day1);
+    storeModule.markThikrCompleted('morning-002', day2);
+    const p3 = storeModule.markThikrCompleted('morning-003', day3);
+    expect(p3.completedIds).toContain('morning-003');
+
+    const stats = storeModule.getStats(day3);
+    expect(stats.currentStreak).toBe(3);
+    expect(stats.bestStreak).toBeGreaterThanOrEqual(3);
+  });
 });

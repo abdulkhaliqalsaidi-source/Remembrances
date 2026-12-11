@@ -225,6 +225,69 @@ export const useAthkarStore = defineStore('athkar', () => {
     }
   }
 
+  function applyExternalProgress(nextProgress) {
+    if (nextProgress && typeof nextProgress === 'object') {
+      progress.value = {
+        date: nextProgress.date || localTodayStr(),
+        completedIds: Array.isArray(nextProgress.completedIds) ? nextProgress.completedIds : [],
+        counts: nextProgress.counts && typeof nextProgress.counts === 'object' ? nextProgress.counts : {},
+      };
+    }
+  }
+
+  async function addCustomThikr(input) {
+    const api = getAthkarAPI();
+    let created;
+    if (api && api.addCustomThikr) {
+      created = await api.addCustomThikr(input);
+    } else {
+      created = {
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        category: 'custom',
+        text: String(input?.text || '').trim(),
+        repeat: Math.max(1, Number(input?.repeat) || 1),
+        virtue: String(input?.virtue || '').trim(),
+        source: String(input?.source || '').trim() || 'ذكر مخصّص',
+        tags: ['أدعيتي'],
+        isCustom: true,
+        includeInReminders: input?.includeInReminders !== false,
+      };
+    }
+    if (created) {
+      items.value = [created, ...items.value];
+    }
+    return created;
+  }
+
+  async function updateCustomThikr(id, patch) {
+    const api = getAthkarAPI();
+    let updated;
+    if (api && api.updateCustomThikr) {
+      updated = await api.updateCustomThikr(id, patch);
+    } else {
+      const existing = items.value.find((it) => it.id === id);
+      if (!existing) return null;
+      updated = {
+        ...existing,
+        ...patch,
+        repeat: Math.max(1, Number(patch?.repeat ?? existing.repeat) || 1),
+      };
+    }
+    if (updated) {
+      items.value = items.value.map((it) => (it.id === id ? updated : it));
+    }
+    return updated;
+  }
+
+  async function deleteCustomThikr(id) {
+    const api = getAthkarAPI();
+    if (api && api.deleteCustomThikr) {
+      await api.deleteCustomThikr(id);
+    }
+    items.value = items.value.filter((it) => it.id !== id);
+    favorites.value = favorites.value.filter((fid) => fid !== id);
+  }
+
   return {
     items,
     selectedCategory,
@@ -247,5 +310,9 @@ export const useAthkarStore = defineStore('athkar', () => {
     toggleFavorite,
     isFavorite,
     focusThikr,
+    applyExternalProgress,
+    addCustomThikr,
+    updateCustomThikr,
+    deleteCustomThikr,
   };
 });

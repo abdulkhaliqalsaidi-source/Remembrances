@@ -10,10 +10,15 @@
 
       <div class="d-flex align-center justify-space-between ga-3 position-relative">
         <div class="flex-grow-1">
-          <div class="text-caption opacity-80 mb-1">
-            {{ timeGreeting }}
+          <div class="d-flex align-center flex-wrap ga-2 mb-1">
+            <span class="hero-calligraphy-greeting">
+              {{ timeGreeting }}
+            </span>
           </div>
-          <div class="text-subtitle-1 font-weight-bold d-flex align-center flex-wrap ga-2">
+          <div class="text-caption opacity-75 mb-2">
+            {{ hijriTodayLabel }}
+          </div>
+          <div class="text-h6 font-weight-bold d-flex align-center flex-wrap ga-2 line-height-tight">
             <span>{{ currentCategoryMeta.label }}</span>
             <v-chip
               v-if="suggestedSwitch"
@@ -43,13 +48,13 @@
         <v-progress-circular
           v-if="athkarStore.categoryProgress.total > 0"
           :model-value="athkarStore.categoryProgress.percent"
-          :size="56"
-          :width="5"
-          :color="athkarStore.categoryProgress.isComplete ? 'secondary' : '#F3D478'"
-          bg-color="rgba(255, 255, 255, 0.18)"
-          class="flex-shrink-0"
+          :size="64"
+          :width="5.5"
+          :color="athkarStore.categoryProgress.isComplete ? '#7CE0AC' : '#F5D87E'"
+          bg-color="rgba(255, 255, 255, 0.16)"
+          class="flex-shrink-0 hero-ring"
         >
-          <span class="text-caption font-weight-bold num-tabular text-white">
+          <span class="text-body-2 font-weight-bold num-tabular text-white">
             {{ athkarStore.categoryProgress.percent }}%
           </span>
         </v-progress-circular>
@@ -88,6 +93,16 @@
             @click="hideCompleted = !hideCompleted"
           >
             {{ hideCompleted ? 'إظهار المكتمل' : 'إخفاء المكتمل' }}
+          </v-btn>
+          <v-btn
+            size="x-small"
+            rounded="pill"
+            variant="tonal"
+            color="white"
+            prepend-icon="mdi-plus"
+            @click="openAddCustomDialog"
+          >
+            إضافة ذكر
           </v-btn>
         </div>
 
@@ -183,6 +198,12 @@
       </v-chip-group>
     </div>
 
+    <!-- Streak & Weekly Insights -->
+    <StreakInsightsCard
+      v-if="!athkarStore.searchQuery"
+      :stats="appStore.stats"
+    />
+
     <!-- Loading State -->
     <div v-if="athkarStore.loading" class="py-8 text-center">
       <v-progress-circular indeterminate color="primary" />
@@ -209,6 +230,9 @@
         <template v-else-if="athkarStore.selectedCategory === 'favorites'">
           قائمة المفضلة فارغة حالياً
         </template>
+        <template v-else-if="athkarStore.selectedCategory === 'custom'">
+          لم تُضف أدعية أو أذكاراً خاصة بك بعد
+        </template>
         <template v-else>
           لم تُضَف أذكار هذا التصنيف بعد
         </template>
@@ -220,10 +244,23 @@
         <template v-else-if="athkarStore.selectedCategory === 'favorites'">
           اضغط على أيقونة القلب بجانب أي ذكر لإضافته إلى مفضلتك السريعة.
         </template>
+        <template v-else-if="athkarStore.selectedCategory === 'custom'">
+          أضف أدعيتك وأذكارك الخاصة لتظهر هنا وتُدرج تلقائياً في التذكير الدوري.
+        </template>
         <template v-else>
-          يحتوي الملف الحالي على 15 ذكراً موثقاً؛ يمكنك استعراض أذكار الصباح أو المساء أو إضافة أذكار من «حصن المسلم».
+          اختر تصنيفاً آخر من الأعلى أو أضف ذكراً مخصّصاً جديداً.
         </template>
       </p>
+      <v-btn
+        v-if="athkarStore.selectedCategory === 'custom' && !athkarStore.searchQuery"
+        size="small"
+        variant="flat"
+        color="primary"
+        prepend-icon="mdi-plus"
+        @click="openAddCustomDialog"
+      >
+        إضافة ذكر خاص الآن
+      </v-btn>
       <v-btn
         v-if="athkarStore.searchQuery"
         size="small"
@@ -443,9 +480,18 @@
           @reset="athkarStore.resetThikr($event)"
           @copy="handleCopy"
           @toggle-favorite="athkarStore.toggleFavorite($event)"
+          @edit="openEditCustomDialog"
+          @delete="handleDeleteCustom"
         />
       </transition-group>
     </template>
+
+    <!-- Custom Thikr Add/Edit Dialog -->
+    <CustomThikrDialog
+      v-model="customDialogOpen"
+      :editing-item="editingCustomItem"
+      @save="handleSaveCustom"
+    />
   </v-container>
 </template>
 
@@ -453,6 +499,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import ThikrCard from '@/components/ThikrCard.vue';
 import IslamicOrnament from '@/components/IslamicOrnament.vue';
+import CustomThikrDialog from '@/components/CustomThikrDialog.vue';
+import StreakInsightsCard from '@/components/StreakInsightsCard.vue';
 import { useAthkarStore } from '@/stores/athkarStore';
 import { useAppStore } from '@/stores/appStore';
 import { CATEGORIES, getCategoryMeta } from '@/utils/categories';
@@ -462,14 +510,64 @@ const appStore = useAppStore();
 
 const viewMode = ref('list'); // 'list' | 'focus'
 const hideCompleted = ref(false);
+const customDialogOpen = ref(false);
+const editingCustomItem = ref(null);
+
+function openAddCustomDialog() {
+  editingCustomItem.value = null;
+  customDialogOpen.value = true;
+}
+
+function openEditCustomDialog(item) {
+  editingCustomItem.value = item;
+  customDialogOpen.value = true;
+}
+
+async function handleSaveCustom(payload) {
+  try {
+    if (payload.id) {
+      await athkarStore.updateCustomThikr(payload.id, payload);
+      appStore.showToast('تم تحديث الذكر المخصّص', 'success');
+    } else {
+      await athkarStore.addCustomThikr(payload);
+      athkarStore.selectedCategory = 'custom';
+      appStore.showToast('تمت إضافة الذكر إلى أدعيتك الخاصة', 'success');
+    }
+  } catch {
+    appStore.showToast('تعذّر حفظ الذكر المخصّص', 'error');
+  }
+}
+
+async function handleDeleteCustom(item) {
+  if (!item?.id) return;
+  await athkarStore.deleteCustomThikr(item.id);
+  appStore.showToast('تم حذف الذكر المخصّص', 'info');
+}
 
 const currentCategoryMeta = computed(() => getCategoryMeta(athkarStore.selectedCategory));
 
 const timeGreeting = computed(() => {
   const hour = new Date().getHours();
-  if (hour >= 4 && hour < 12) return 'أصبحنا وأصبح الملك لله • صباح الذكر';
-  if (hour >= 12 && hour < 15) return 'ألا بذكر الله تطمئن القلوب';
-  return 'أمسينا وأمسى الملك لله • مساء السكينة';
+  if (hour >= 4 && hour < 12) return 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ';
+  if (hour >= 12 && hour < 15) return 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ';
+  return 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ';
+});
+
+const hijriTodayLabel = computed(() => {
+  try {
+    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+  } catch {
+    return new Date().toLocaleDateString('ar-EG', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+  }
 });
 
 const suggestedSwitch = computed(() => {
@@ -627,10 +725,25 @@ onUnmounted(() => {
 <style scoped>
 .hero-ornament {
   position: absolute;
-  inset-inline-end: -22px;
-  top: -22px;
-  color: #f3d478;
-  opacity: 0.7;
+  inset-inline-end: -24px;
+  top: -24px;
+  color: #f5d87e;
+  opacity: 0.78;
+}
+
+.hero-calligraphy-greeting {
+  font-family: var(--athkar-arabic-font);
+  font-size: 1.08rem;
+  color: #f6dc8a;
+  line-height: 1.4;
+}
+
+.hero-ring {
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
+}
+
+.line-height-tight {
+  line-height: 1.25;
 }
 
 .hero-toolbar {
@@ -668,12 +781,14 @@ onUnmounted(() => {
 .category-chip {
   border: 1px solid var(--athkar-border);
   font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
 .category-chip--active {
-  background-color: var(--athkar-active-chip-bg) !important;
+  background: var(--athkar-active-chip-bg) !important;
   color: var(--athkar-active-chip-fg) !important;
   border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(15, 77, 46, 0.22);
 }
 
 .cat-count-badge {

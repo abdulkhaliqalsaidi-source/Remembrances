@@ -1,3 +1,5 @@
+const { getTodayOccasions } = require('./occasions');
+
 const TICK_INTERVAL_MS = 30 * 1000;
 const SCHEDULE_GRACE_MS = 5 * 60 * 1000;
 const RANDOM_DRIFT_GRACE_MS = 2 * 60 * 1000;
@@ -162,15 +164,43 @@ function createScheduler({
       }
     }
 
-    if (settings?.postPrayerReminder?.enabled && typeof getPrayerTimesForDate === 'function') {
+    if (
+      (settings?.postPrayerReminder?.enabled ||
+        settings?.postPrayerReminder?.prePrayerEnabled ||
+        settings?.postPrayerReminder?.adhanAlertEnabled) &&
+      typeof getPrayerTimesForDate === 'function'
+    ) {
       const delayMs = (Number(settings.postPrayerReminder.delayMinutes) || 10) * 60 * 1000;
+      const preMs = (Number(settings.postPrayerReminder.prePrayerMinutes) || 10) * 60 * 1000;
       const times = getPrayerTimesForDate(now, settings);
       if (times && typeof times === 'object') {
         for (const pTime of Object.values(times)) {
           if (pTime instanceof Date && !Number.isNaN(pTime.getTime())) {
-            const triggerAt = pTime.getTime() + delayMs;
-            if (triggerAt > nowMs) candidates.push(triggerAt);
+            if (settings.postPrayerReminder.enabled) {
+              const triggerAt = pTime.getTime() + delayMs;
+              if (triggerAt > nowMs) candidates.push(triggerAt);
+            }
+            if (settings.postPrayerReminder.prePrayerEnabled) {
+              const preAt = pTime.getTime() - preMs;
+              if (preAt > nowMs) candidates.push(preAt);
+            }
+            if (settings.postPrayerReminder.adhanAlertEnabled) {
+              const adhanAt = pTime.getTime();
+              if (adhanAt > nowMs) candidates.push(adhanAt);
+            }
           }
+        }
+      }
+    }
+
+    if (settings?.occasionsReminder?.enabled) {
+      const parsed = parseTimeHHMM(settings.occasionsReminder.reminderTime || '09:00');
+      if (parsed) {
+        const occList = getTodayOccasions(now, settings.occasionsReminder);
+        if (occList.length > 0) {
+          const t = new Date(now);
+          t.setHours(parsed.hours, parsed.minutes, 0, 0);
+          if (t.getTime() > nowMs) candidates.push(t.getTime());
         }
       }
     }
@@ -265,10 +295,16 @@ function createScheduler({
       }
     }
 
-    // 2) Post-prayer scheduled checks
-    if (settings?.postPrayerReminder?.enabled && typeof getPrayerTimesForDate === 'function') {
-      const delayMins = Number(settings.postPrayerReminder.delayMinutes) || 10;
+    // 2) Prayer-based scheduled checks (pre-prayer, adhan, and post-prayer)
+    const prayerCfg = settings?.postPrayerReminder || {};
+    if (
+      (prayerCfg.enabled || prayerCfg.prePrayerEnabled || prayerCfg.adhanAlertEnabled) &&
+      typeof getPrayerTimesForDate === 'function'
+    ) {
+      const delayMins = Number(prayerCfg.delayMinutes) || 10;
       const delayMs = delayMins * 60 * 1000;
+      const preMins = Number(prayerCfg.prePrayerMinutes) || 10;
+      const preMs = preMins * 60 * 1000;
       const times = getPrayerTimesForDate(now, settings);
       const prayerLabels = {
         fajr: 'الفجر',
@@ -283,23 +319,103 @@ function createScheduler({
           if (!(prayerDate instanceof Date) || Number.isNaN(prayerDate.getTime())) continue;
           if (!prayerLabels[prayerKey]) continue;
 
-          const triggerAt = prayerDate.getTime() + delayMs;
-          const delta = nowMs - triggerAt;
-          const sentKey = `prayer:${prayerKey}:${todayKey}`;
-
-          if (delta >= 0 && delta <= SCHEDULE_GRACE_MS && !sentKeys[sentKey]) {
-            sentKeys[sentKey] = true;
-            stateChanged = true;
-            if (!suppressed && athkarList.length > 0) {
-              const thikr = pickCategoryThikr(athkarList, 'بعد الصلاة', 'after_prayer');
-              if (thikr) {
+          // 2a) Pre-prayer reminder
+          if (prayerCfg.prePrayerEnabled) {
+            const preAt = prayerDate.getTime() - preMs;
+            const preDelta = nowMs - preAt;
+            const preKey = `pre_prayer:${prayerKey}:${todayKey}`;
+            if (preDelta >= 0 && preDelta <= SCHEDULE_GRACE_MS && !sentKeys[preKey]) {
+              sentKeys[preKey] = true;
+              stateChanged = true;
+              if (!suppressed) {
                 const payload = {
-                  type: 'after_prayer',
+                  type: 'pre_prayer',
                   prayer: prayerKey,
-                  title: `أذكار بعد صلاة ${prayerLabels[prayerKey]}`,
-                  body: formatNotificationBody(thikr),
-                  thikr,
+                  title: `اقترب موعد صلاة ${prayerLabels[prayerKey]}`,
+                  body: `بقي ${preMins} دقائق على أذان صلاة ${prayerLabels[prayerKey]} — استعد للوضوء والصلاة.`,
+                  thikr: null,
                   category: 'after_prayer',
+                };
+                triggeredEvents.push(payload);
+                onNotify(payload);
+              }
+            }
+          }
+
+          // 2b) On-time Adhan alert
+          if (prayerCfg.adhanAlertEnabled) {
+            const adhanDelta = nowMs - prayerDate.getTime();
+            const adhanKey = `adhan:${prayerKey}:${todayKey}`;
+            if (adhanDelta >= 0 && adhanDelta <= SCHEDULE_GRACE_MS && !sentKeys[adhanKey]) {
+              sentKeys[adhanKey] = true;
+              stateChanged = true;
+              if (!suppressed) {
+                const payload = {
+                  type: 'adhan',
+                  prayer: prayerKey,
+                  title: `حان الآن موعد أذان ${prayerLabels[prayerKey]}`,
+                  body: `حيَّ على الصلاة، حيَّ على الفلاح — أذان صلاة ${prayerLabels[prayerKey]} حسب توقيت ${prayerCfg.cityName || 'مكة المكرمة'}.`,
+                  thikr: null,
+                  category: 'after_prayer',
+                };
+                triggeredEvents.push(payload);
+                onNotify(payload);
+              }
+            }
+          }
+
+          // 2c) Post-prayer athkar reminder
+          if (prayerCfg.enabled) {
+            const triggerAt = prayerDate.getTime() + delayMs;
+            const delta = nowMs - triggerAt;
+            const sentKey = `prayer:${prayerKey}:${todayKey}`;
+
+            if (delta >= 0 && delta <= SCHEDULE_GRACE_MS && !sentKeys[sentKey]) {
+              sentKeys[sentKey] = true;
+              stateChanged = true;
+              if (!suppressed && athkarList.length > 0) {
+                const thikr = pickCategoryThikr(athkarList, 'بعد الصلاة', 'after_prayer');
+                if (thikr) {
+                  const payload = {
+                    type: 'after_prayer',
+                    prayer: prayerKey,
+                    title: `أذكار بعد صلاة ${prayerLabels[prayerKey]}`,
+                    body: formatNotificationBody(thikr),
+                    thikr,
+                    category: 'after_prayer',
+                  };
+                  triggeredEvents.push(payload);
+                  onNotify(payload);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2.5) Islamic occasions reminders (Friday Kahf/Salawat, Mon/Thu fasting, White Days)
+    if (settings?.occasionsReminder?.enabled) {
+      const parsed = parseTimeHHMM(settings.occasionsReminder.reminderTime || '09:00');
+      if (parsed) {
+        const target = new Date(now);
+        target.setHours(parsed.hours, parsed.minutes, 0, 0);
+        const delta = nowMs - target.getTime();
+        if (delta >= 0 && delta <= SCHEDULE_GRACE_MS) {
+          const occasions = getTodayOccasions(now, settings.occasionsReminder);
+          for (const occ of occasions) {
+            const occKey = `occasion:${occ.key}:${todayKey}`;
+            if (!sentKeys[occKey]) {
+              sentKeys[occKey] = true;
+              stateChanged = true;
+              if (!suppressed) {
+                const payload = {
+                  type: 'occasion',
+                  occasionKey: occ.key,
+                  title: occ.title,
+                  body: occ.body,
+                  thikr: null,
+                  category: 'all',
                 };
                 triggeredEvents.push(payload);
                 onNotify(payload);

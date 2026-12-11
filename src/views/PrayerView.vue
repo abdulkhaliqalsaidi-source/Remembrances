@@ -50,6 +50,30 @@
       </div>
     </v-card>
 
+    <!-- Today's Islamic Occasions Banner (Friday Kahf, White Days, Fasting) -->
+    <v-card
+      v-if="appStore.todayOccasions.length > 0"
+      class="athkar-surface-card pa-3 mb-3"
+      color="surface"
+      rounded="xl"
+    >
+      <div class="d-flex align-center ga-2 mb-2">
+        <v-icon icon="mdi-star-crescent" size="18" color="secondary" />
+        <span class="text-subtitle-2 font-weight-bold text-primary">مناسبات وتذكيرات اليوم</span>
+      </div>
+      <div
+        v-for="occ in appStore.todayOccasions"
+        :key="occ.key"
+        class="occasion-row pa-2 px-3 rounded-lg mb-1"
+      >
+        <div class="d-flex align-center justify-space-between ga-2">
+          <span class="text-caption font-weight-bold text-primary">{{ occ.title }}</span>
+          <v-chip size="x-small" color="secondary" variant="tonal">{{ occ.badge }}</v-chip>
+        </div>
+        <div class="text-caption text-medium-emphasis mt-1">{{ occ.body }}</div>
+      </div>
+    </v-card>
+
     <!-- Prayer Times Timeline List -->
     <v-card class="athkar-surface-card mb-3 pa-2" color="surface" rounded="xl">
       <div class="d-flex align-center justify-space-between px-3 pt-2 pb-1">
@@ -211,6 +235,41 @@
       <v-divider class="my-3" />
 
       <div class="post-prayer-box pa-3 rounded-xl">
+        <v-switch
+          :model-value="prayerConfig.prePrayerEnabled"
+          label="تذكير قبل الأذان للاستعداد للصلاة"
+          color="primary"
+          density="compact"
+          hide-details
+          @update:model-value="updatePrayerSetting({ prePrayerEnabled: Boolean($event) })"
+        />
+        <v-text-field
+          v-if="prayerConfig.prePrayerEnabled"
+          :model-value="prayerConfig.prePrayerMinutes"
+          type="number"
+          min="1"
+          max="60"
+          label="التنبيه قبل الأذان بـ (دقائق)"
+          density="compact"
+          variant="outlined"
+          hide-details
+          class="mt-2 mb-2"
+          @change="onPrePrayerChange($event.target.value)"
+        />
+
+        <v-divider class="my-2" />
+
+        <v-switch
+          :model-value="prayerConfig.adhanAlertEnabled"
+          label="تنبيه عند دخول وقت الأذان"
+          color="primary"
+          density="compact"
+          hide-details
+          @update:model-value="updatePrayerSetting({ adhanAlertEnabled: Boolean($event) })"
+        />
+
+        <v-divider class="my-2" />
+
         <v-switch
           :model-value="prayerConfig.enabled"
           label="تفعيل إشعار أذكار ما بعد الصلاة"
@@ -495,6 +554,12 @@ async function onDelayChange(val) {
   await updatePrayerSetting({ delayMinutes: Math.max(1, Math.min(60, Math.floor(num))) });
 }
 
+async function onPrePrayerChange(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return;
+  await updatePrayerSetting({ prePrayerMinutes: Math.max(1, Math.min(60, Math.floor(num))) });
+}
+
 function openCoordsDialog() {
   customCityName.value = prayerConfig.value.cityName || 'موقع مخصص';
   customLat.value = prayerConfig.value.latitude;
@@ -593,5 +658,10 @@ onUnmounted(() => {
 .post-prayer-box {
   background: var(--athkar-emerald-soft);
   border: 1px solid var(--athkar-border);
+}
+
+.occasion-row {
+  background: var(--athkar-gold-soft);
+  border-inline-start: 3px solid rgb(var(--v-theme-secondary));
 }
 </style>

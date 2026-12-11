@@ -1,6 +1,7 @@
 appId: com.athkar.muslim.app
 productName: أذكار المسلم
 copyright: Copyright © 2026 Athkar App
+electronVersion: "26.5.0"
 directories:
   buildResources: build
   output: release

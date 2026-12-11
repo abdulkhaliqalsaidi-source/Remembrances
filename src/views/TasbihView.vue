@@ -465,19 +465,23 @@ onUnmounted(() => {
 
 .tasbih-medallion-btn {
   position: absolute;
-  width: 154px !important;
-  height: 154px !important;
+  width: 156px !important;
+  height: 156px !important;
   border-radius: 50% !important;
-  box-shadow: 0 10px 24px rgba(20, 83, 51, 0.22), inset 0 2px 4px rgba(255, 255, 255, 0.22) !important;
+  background: radial-gradient(circle at 30% 25%, #1f7a4d 0%, #0f4d2e 65%, #09341e 100%) !important;
+  border: 2px solid rgba(245, 216, 126, 0.45) !important;
+  box-shadow: 0 14px 32px rgba(10, 53, 31, 0.34), inset 0 2px 6px rgba(255, 245, 214, 0.28) !important;
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
 }
 
 .tasbih-medallion-btn--tap {
-  transform: scale(0.94);
+  transform: scale(0.93);
+  box-shadow: 0 8px 20px rgba(10, 53, 31, 0.3), 0 0 0 6px rgba(245, 216, 126, 0.16) !important;
 }
 
 .tasbih-medallion-btn--done {
-  box-shadow: 0 10px 28px rgba(30, 126, 72, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.28) !important;
+  background: radial-gradient(circle at 30% 25%, #2ba05f 0%, #1a7a44 68%, #0f4d2e 100%) !important;
+  box-shadow: 0 14px 34px rgba(26, 122, 68, 0.38), inset 0 2px 6px rgba(255, 255, 255, 0.3) !important;
 }
 
 .tasbih-count {

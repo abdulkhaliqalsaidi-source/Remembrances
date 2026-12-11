@@ -56,6 +56,18 @@
 
         <div class="d-flex align-center justify-space-between ga-2">
           <v-btn
+            v-if="payload.thikr?.id"
+            size="small"
+            color="success"
+            variant="flat"
+            prepend-icon="mdi-check-all"
+            class="flex-grow-1 font-weight-bold"
+            @click="sendAction('read')"
+          >
+            قرأته
+          </v-btn>
+          <v-btn
+            v-else
             size="small"
             color="primary"
             variant="flat"
@@ -63,7 +75,7 @@
             class="flex-grow-1 font-weight-bold"
             @click="sendAction('done')"
           >
-            تم الذكر
+            تم
           </v-btn>
           <v-btn
             size="small"
@@ -94,16 +106,23 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import IslamicOrnament from '@/components/IslamicOrnament.vue';
 import { getAthkarAPI } from '@/utils/bridge';
 
-const AUTO_CLOSE_DURATION_MS = 15000;
+const DEFAULT_DURATION_MS = 15000;
 
 const payload = ref({
   title: 'أذكار المسلم',
   body: '',
   thikr: null,
   category: 'all',
+  toastConfig: { position: 'bottom-right', durationSeconds: 15 },
 });
 
-const remainingMs = ref(AUTO_CLOSE_DURATION_MS);
+const durationMs = computed(() => {
+  const secs = Number(payload.value?.toastConfig?.durationSeconds);
+  const clamped = Number.isFinite(secs) ? Math.max(5, Math.min(60, secs)) : 15;
+  return clamped * 1000;
+});
+
+const remainingMs = ref(DEFAULT_DURATION_MS);
 const isHovering = ref(false);
 let tickInterval = null;
 let lastTickAt = Date.now();
@@ -115,12 +134,12 @@ const displaySnippet = computed(() => {
 });
 
 const progressPercent = computed(() =>
-  Math.max(0, Math.min(100, Math.round((remainingMs.value / AUTO_CLOSE_DURATION_MS) * 100)))
+  Math.max(0, Math.min(100, Math.round((remainingMs.value / durationMs.value) * 100)))
 );
 
 function startAutoClose() {
   clearInterval(tickInterval);
-  remainingMs.value = AUTO_CLOSE_DURATION_MS;
+  remainingMs.value = durationMs.value;
   lastTickAt = Date.now();
   tickInterval = setInterval(() => {
     const now = Date.now();
@@ -190,14 +209,14 @@ onUnmounted(() => {
 .toast-card {
   width: 100%;
   overflow: hidden;
-  border: 1.5px solid var(--athkar-border-strong);
-  box-shadow: 0 12px 32px rgba(10, 35, 22, 0.22) !important;
+  border: 1.5px solid var(--athkar-gold-border);
+  box-shadow: 0 18px 42px rgba(8, 30, 18, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
 }
 
 .toast-accent-bar {
-  height: 3px;
+  height: 4px;
   width: 100%;
-  background: linear-gradient(90deg, #145333, #b88728, #145333);
+  background: linear-gradient(90deg, #0f4d2e 0%, #dfb249 50%, #0f4d2e 100%);
 }
 
 .toast-text {

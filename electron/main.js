@@ -10,6 +10,7 @@ const {
   powerMonitor,
   Notification,
   screen,
+  globalShortcut,
 } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,6 +18,8 @@ const logger = require('./logger');
 const store = require('./store');
 const { createScheduler, pickNextRandomThikr, formatNotificationBody } = require('./scheduler');
 const prayerTimes = require('./prayerTimes');
+const { getTodayOccasions } = require('./occasions');
+const { isFullscreenActiveAsync } = require('./fullscreen');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -26,6 +29,8 @@ let mainWindow = null;
 let toastWindow = null;
 let tray = null;
 let scheduler = null;
+let trayTooltipTimer = null;
+let registeredAccelerator = null;
 let isQuitting = false;
 let pendingOpenThikr = null;
 let pendingOpenRoute = null;
@@ -47,17 +52,77 @@ function getAthkarDataPath() {
   return path.join(__dirname, '..', 'data', 'athkar.json');
 }
 
-function loadAthkarList() {
+function loadAthkarList({ forScheduler = false } = {}) {
+  let builtIn = [];
   try {
     const filePath = getAthkarDataPath();
-    if (!fs.existsSync(filePath)) return [];
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw);
+      builtIn = Array.isArray(parsed) ? parsed : [];
+    }
   } catch (err) {
     logger.error('Failed to read athkar.json', err);
-    return [];
   }
+  const custom = store.getCustomAthkar();
+  const includedCustom = forScheduler
+    ? custom.filter((item) => item && item.includeInReminders !== false)
+    : custom;
+  return [...includedCustom, ...builtIn];
+}
+
+function syncGlobalShortcut(settings) {
+  try {
+    if (registeredAccelerator) {
+      globalShortcut.unregister(registeredAccelerator);
+      registeredAccelerator = null;
+    }
+    const cfg = settings?.globalShortcut;
+    if (!cfg || !cfg.enabled || !cfg.accelerator) return;
+    const ok = globalShortcut.register(cfg.accelerator, () => {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused()) {
+        hideMainWindow();
+      } else {
+        showMainWindow();
+      }
+    });
+    if (ok) {
+      registeredAccelerator = cfg.accelerator;
+      logger.info(`Global shortcut registered: ${cfg.accelerator}`);
+    } else {
+      logger.warn(`Failed to register global shortcut: ${cfg.accelerator}`);
+    }
+  } catch (err) {
+    logger.warn('Global shortcut registration error', err);
+  }
+}
+
+function updateTrayTooltip() {
+  if (!tray || tray.isDestroyed()) return;
+  try {
+    const settings = store.getSettings();
+    const info = prayerTimes.calculatePrayerTimes(new Date(), settings.postPrayerReminder);
+    const prayerNames = {
+      fajr: 'الفجر',
+      sunrise: 'الشروق',
+      dhuhr: 'الظهر',
+      asr: 'العصر',
+      maghrib: 'المغرب',
+      isha: 'العشاء',
+    };
+    const nextLabel = prayerNames[info?.nextPrayer];
+    if (nextLabel && info?.nextPrayerTime) {
+      const diffMins = Math.max(0, Math.round((new Date(info.nextPrayerTime).getTime() - Date.now()) / 60000));
+      const h = Math.floor(diffMins / 60);
+      const m = diffMins % 60;
+      const rem = h > 0 ? `${h} س ${m} د` : `${m} دقيقة`;
+      tray.setToolTip(`أذكار المسلم • ${nextLabel} بعد ${rem}`);
+      return;
+    }
+  } catch {
+    // Fallback to default title
+  }
+  tray.setToolTip('أذكار المسلم');
 }
 
 function syncAutoLaunch(enabled) {
@@ -317,18 +382,38 @@ function showNativeNotification(payload) {
   notif.show();
 }
 
+function computeToastBounds(workArea, position, width, height) {
+  const margin = 14;
+  let x = Math.max(workArea.x, workArea.x + workArea.width - width - margin);
+  let y = Math.max(workArea.y, workArea.y + workArea.height - height - margin);
+
+  if (position === 'bottom-left') {
+    x = workArea.x + margin;
+    y = Math.max(workArea.y, workArea.y + workArea.height - height - margin);
+  } else if (position === 'top-right') {
+    x = Math.max(workArea.x, workArea.x + workArea.width - width - margin);
+    y = workArea.y + margin;
+  } else if (position === 'top-left') {
+    x = workArea.x + margin;
+    y = workArea.y + margin;
+  }
+  return { x, y, width, height };
+}
+
 function showCustomToast(payload) {
   try {
-    currentToastPayload = payload;
+    const settings = store.getSettings();
+    const toastConfig = settings.toastConfig || { position: 'bottom-right', durationSeconds: 15 };
+    const enrichedPayload = { ...payload, toastConfig };
+    currentToastPayload = enrichedPayload;
     const workArea = screen.getPrimaryDisplay().workArea;
-    const width = 390;
-    const height = 242;
-    const x = Math.max(workArea.x, workArea.x + workArea.width - width - 14);
-    const y = Math.max(workArea.y, workArea.y + workArea.height - height - 14);
+    const width = 398;
+    const height = 252;
+    const { x, y } = computeToastBounds(workArea, toastConfig.position, width, height);
 
     if (toastWindow && !toastWindow.isDestroyed()) {
       toastWindow.setBounds({ x, y, width, height });
-      toastWindow.webContents.send('toast:payload', payload);
+      toastWindow.webContents.send('toast:payload', enrichedPayload);
       toastWindow.showInactive();
       return;
     }
@@ -363,7 +448,7 @@ function showCustomToast(payload) {
 
     toastWindow.webContents.once('did-finish-load', () => {
       if (toastWindow && !toastWindow.isDestroyed()) {
-        toastWindow.webContents.send('toast:payload', payload);
+        toastWindow.webContents.send('toast:payload', enrichedPayload);
       }
     });
 
@@ -392,8 +477,18 @@ function closeCustomToast() {
   toastWindow = null;
 }
 
-function dispatchNotification(payload) {
+async function dispatchNotification(payload) {
   const settings = store.getSettings();
+  if (settings.fullscreenDnd && payload?.type !== 'test') {
+    const isFullscreen = await isFullscreenActiveAsync();
+    if (isFullscreen) {
+      logger.info('Notification suppressed due to active fullscreen/presentation app', payload?.type);
+      if (scheduler) {
+        broadcastToRenderer('scheduler:updated', scheduler.getStatus());
+      }
+      return;
+    }
+  }
   if (settings.soundEnabled) {
     broadcastToRenderer('sound:play', settings.soundTone || 'calm');
   }
@@ -428,7 +523,7 @@ function createTray() {
   }
 
   tray = new Tray(trayImage);
-  tray.setToolTip('أذكار المسلم');
+  updateTrayTooltip();
   refreshTrayMenu();
 
   tray.on('click', () => {
@@ -468,6 +563,10 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('athkar:getAll', () => loadAthkarList());
+  ipcMain.handle('customAthkar:getAll', () => store.getCustomAthkar());
+  ipcMain.handle('customAthkar:add', (_event, item) => store.addCustomThikr(item));
+  ipcMain.handle('customAthkar:update', (_event, req) => store.updateCustomThikr(req?.id, req?.patch));
+  ipcMain.handle('customAthkar:delete', (_event, id) => store.deleteCustomThikr(id));
 
   ipcMain.handle('settings:get', () => store.getSettings());
 
@@ -476,7 +575,11 @@ function registerIpcHandlers() {
     if (partial && Object.prototype.hasOwnProperty.call(partial, 'autoLaunch')) {
       syncAutoLaunch(updated.autoLaunch);
     }
+    if (partial && Object.prototype.hasOwnProperty.call(partial, 'globalShortcut')) {
+      syncGlobalShortcut(updated);
+    }
     refreshTrayMenu();
+    updateTrayTooltip();
     broadcastToRenderer('settings:updated', updated);
     if (scheduler) {
       scheduler.onSettingsChanged();
@@ -529,13 +632,23 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('progress:get', () => store.getProgress());
-  ipcMain.handle('progress:save', (_event, nextProgress) => store.saveProgress(nextProgress));
+  ipcMain.handle('progress:save', (_event, nextProgress) => {
+    const saved = store.saveProgress(nextProgress);
+    broadcastToRenderer('stats:updated', store.getStats());
+    return saved;
+  });
+
+  ipcMain.handle('stats:get', () => store.getStats());
 
   ipcMain.handle('favorites:get', () => store.getFavorites());
   ipcMain.handle('favorites:toggle', (_event, thikrId) => store.toggleFavorite(thikrId));
 
   ipcMain.handle('tasbih:get', () => store.getTasbih());
-  ipcMain.handle('tasbih:save', (_event, nextTasbih) => store.saveTasbih(nextTasbih));
+  ipcMain.handle('tasbih:save', (_event, nextTasbih) => {
+    const saved = store.saveTasbih(nextTasbih);
+    broadcastToRenderer('stats:updated', store.getStats());
+    return saved;
+  });
 
   ipcMain.handle('scheduler:pause', (_event, mode) => pauseReminders(mode));
   ipcMain.handle('scheduler:resume', () => resumeReminders());
@@ -565,11 +678,25 @@ function registerIpcHandlers() {
     methods: prayerTimes.CALCULATION_METHODS,
   }));
 
+  ipcMain.handle('occasions:getToday', () => {
+    const settings = store.getSettings();
+    return getTodayOccasions(new Date(), settings.occasionsReminder);
+  });
+
   ipcMain.handle('toast:getPayload', () => currentToastPayload);
 
   ipcMain.handle('toast:action', (_event, req) => {
     const { action, payload } = req || {};
     if (action === 'done' || action === 'close') {
+      closeCustomToast();
+      return true;
+    }
+    if (action === 'read') {
+      if (payload?.thikrId) {
+        const updatedProgress = store.markThikrCompleted(payload.thikrId);
+        broadcastToRenderer('progress:updated', updatedProgress);
+        broadcastToRenderer('stats:updated', store.getStats());
+      }
       closeCustomToast();
       return true;
     }
@@ -582,7 +709,7 @@ function registerIpcHandlers() {
       return true;
     }
     if (action === 'next') {
-      const list = loadAthkarList();
+      const list = loadAthkarList({ forScheduler: true });
       const state = store.getSchedulerState();
       const nextThikr = pickNextRandomThikr(list, payload?.thikrId || state.lastRandomThikrId);
       if (nextThikr) {
@@ -590,12 +717,14 @@ function registerIpcHandlers() {
           ...state,
           lastRandomThikrId: nextThikr.id,
         });
+        const settings = store.getSettings();
         const nextPayload = {
           type: 'random',
           title: 'أذكار المسلم',
           body: formatNotificationBody(nextThikr),
           thikr: nextThikr,
           category: nextThikr.category || 'all',
+          toastConfig: settings.toastConfig || { position: 'bottom-right', durationSeconds: 15 },
         };
         currentToastPayload = nextPayload;
         if (toastWindow && !toastWindow.isDestroyed()) {
@@ -625,16 +754,18 @@ if (!gotTheLock) {
 
     const settings = store.getSettings();
     syncAutoLaunch(settings.autoLaunch);
+    syncGlobalShortcut(settings);
 
     const launchedHidden =
       process.argv.includes('--hidden') || Boolean(settings.startMinimized);
 
     createMainWindow(launchedHidden);
     createTray();
+    trayTooltipTimer = setInterval(updateTrayTooltip, 60 * 1000);
 
     scheduler = createScheduler({
       getSettings: () => store.getSettings(),
-      getAthkarList: () => loadAthkarList(),
+      getAthkarList: () => loadAthkarList({ forScheduler: true }),
       getState: () => store.getSchedulerState(),
       saveState: (next) => store.saveSchedulerState(next),
       getPrayerTimesForDate: (date, currentSettings) =>
@@ -665,6 +796,14 @@ if (!gotTheLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     if (scheduler) scheduler.stop();
+    if (trayTooltipTimer) {
+      clearInterval(trayTooltipTimer);
+      trayTooltipTimer = null;
+    }
+  });
+
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
   });
 
   app.on('window-all-closed', () => {
