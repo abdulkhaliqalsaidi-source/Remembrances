@@ -1,7 +1,10 @@
 import * as adhan from 'adhan';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import builtInAthkar from '../../data/athkar.json';
 
 const STORAGE_PREFIX = 'athkar_cap_v1_';
+const ANDROID_CHANNEL_ID = 'athkar_reminders';
 
 const CITIES = [
   { key: 'makkah', name: 'مكة المكرمة', country: 'السعودية', latitude: 21.4225, longitude: 39.8262, method: 'UmmAlQura' },
@@ -233,21 +236,51 @@ function computeTodayOccasions(date, cfg) {
 }
 
 function isCapacitorNative() {
-  return Boolean(
-    typeof window !== 'undefined' &&
-      window.Capacitor &&
-      typeof window.Capacitor.isNativePlatform === 'function' &&
-      window.Capacitor.isNativePlatform()
-  );
+  try {
+    return typeof window !== 'undefined' && Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
 }
 
-async function getLocalNotificationsPlugin() {
-  if (!isCapacitorNative()) return null;
+let channelReady = false;
+
+async function ensureAndroidChannel() {
+  if (!isCapacitorNative() || channelReady) return;
   try {
-    const mod = await import('@capacitor/local-notifications');
-    return mod.LocalNotifications || null;
+    await LocalNotifications.createChannel({
+      id: ANDROID_CHANNEL_ID,
+      name: 'تذكير الأذكار والصلاة',
+      description: 'إشعارات الأذكار الدورية وأذكار الصباح والمساء ومواقيت الصلاة',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+    });
+    channelReady = true;
   } catch {
-    return null;
+    // Ignore on non-Android or older API
+  }
+}
+
+async function ensureNotificationPermission() {
+  if (!isCapacitorNative()) return false;
+  try {
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display === 'granted') return true;
+    const req = await LocalNotifications.requestPermissions();
+    return req.display === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function canUseExactAlarms() {
+  if (!isCapacitorNative()) return false;
+  try {
+    const res = await LocalNotifications.checkExactNotificationSetting();
+    return res?.exact_alarm === 'granted';
+  } catch {
+    return false;
   }
 }
 
@@ -353,18 +386,19 @@ export function createCapacitorBridge() {
   }
 
   async function syncAndroidNotifications(settings = loadSettings()) {
-    const plugin = await getLocalNotificationsPlugin();
-    if (!plugin) return;
+    if (!isCapacitorNative()) return;
     try {
-      const perm = await plugin.checkPermissions();
-      if (perm.display !== 'granted') {
-        const req = await plugin.requestPermissions();
-        if (req.display !== 'granted') return;
-      }
+      await ensureAndroidChannel();
+      const granted = await ensureNotificationPermission();
+      if (!granted) return;
 
-      const pending = await plugin.getPending();
+      const exactAllowed = await canUseExactAlarms();
+
+      const pending = await LocalNotifications.getPending();
       if (pending?.notifications?.length) {
-        await plugin.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+        await LocalNotifications.cancel({
+          notifications: pending.notifications.map((n) => ({ id: n.id })),
+        });
       }
 
       if (settings.pauseUntil && Number(settings.pauseUntil) > Date.now()) return;
@@ -374,16 +408,25 @@ export function createCapacitorBridge() {
       const pool = [...custom, ...(Array.isArray(builtInAthkar) ? builtInAthkar : [])];
       const pickRandom = () => pool[Math.floor(Math.random() * pool.length)] || { text: 'سبحان الله وبحمده' };
 
-      // 1) Periodic random reminders (schedule next 8 upcoming alerts)
+      const makeScheduleAt = (dateObj) =>
+        exactAllowed ? { at: dateObj, allowWhileIdle: true } : { at: dateObj };
+
+      const makeScheduleOn = (hour, minute) =>
+        exactAllowed
+          ? { on: { hour, minute }, repeats: true, allowWhileIdle: true }
+          : { on: { hour, minute }, repeats: true };
+
+      // 1) Periodic random reminders (schedule next 24 upcoming alerts)
       if (settings.randomReminder?.enabled) {
-        const mins = Math.max(1, Number(settings.randomReminder.intervalMinutes) || 15);
-        for (let i = 1; i <= 8; i += 1) {
+        const mins = Math.max(0.5, Number(settings.randomReminder.intervalMinutes) || 15);
+        for (let i = 1; i <= 24; i += 1) {
           const item = pickRandom();
           toSchedule.push({
             id: 100 + i,
+            channelId: ANDROID_CHANNEL_ID,
             title: 'أذكار المسلم',
             body: item.text.slice(0, 140),
-            schedule: { at: new Date(Date.now() + i * mins * 60 * 1000), allowWhileIdle: true },
+            schedule: makeScheduleAt(new Date(Date.now() + Math.round(i * mins * 60 * 1000))),
           });
         }
       }
@@ -395,17 +438,19 @@ export function createCapacitorBridge() {
         if (Number.isFinite(mh) && Number.isFinite(mm)) {
           toSchedule.push({
             id: 201,
+            channelId: ANDROID_CHANNEL_ID,
             title: 'أذكار الصباح',
             body: 'حان وقت قراءة أذكار الصباح — ألا بذكر الله تطمئن القلوب.',
-            schedule: { on: { hour: mh, minute: mm }, repeats: true, allowWhileIdle: true },
+            schedule: makeScheduleOn(mh, mm),
           });
         }
         if (Number.isFinite(eh) && Number.isFinite(em)) {
           toSchedule.push({
             id: 202,
+            channelId: ANDROID_CHANNEL_ID,
             title: 'أذكار المساء',
             body: 'حان وقت قراءة أذكار المساء — أمسينا وأمسى الملك لله.',
-            schedule: { on: { hour: eh, minute: em }, repeats: true, allowWhileIdle: true },
+            schedule: makeScheduleOn(eh, em),
           });
         }
       }
@@ -423,18 +468,20 @@ export function createCapacitorBridge() {
             if (at > Date.now()) {
               toSchedule.push({
                 id: nid++,
+                channelId: ANDROID_CHANNEL_ID,
                 title: `اقترب موعد صلاة ${label}`,
                 body: `بقي ${pCfg.prePrayerMinutes || 10} دقائق على أذان ${label}.`,
-                schedule: { at: new Date(at), allowWhileIdle: true },
+                schedule: makeScheduleAt(new Date(at)),
               });
             }
           }
           if (pCfg.adhanAlertEnabled && ms > Date.now()) {
             toSchedule.push({
               id: nid++,
+              channelId: ANDROID_CHANNEL_ID,
               title: `حان الآن موعد أذان ${label}`,
               body: `حيَّ على الصلاة، حيَّ على الفلاح — ${pCfg.cityName || 'مكة المكرمة'}.`,
-              schedule: { at: new Date(ms), allowWhileIdle: true },
+              schedule: makeScheduleAt(new Date(ms)),
             });
           }
           if (pCfg.enabled) {
@@ -442,9 +489,10 @@ export function createCapacitorBridge() {
             if (at > Date.now()) {
               toSchedule.push({
                 id: nid++,
+                channelId: ANDROID_CHANNEL_ID,
                 title: `أذكار بعد صلاة ${label}`,
                 body: 'أستغفر الله (ثلاثاً)، اللهم أنت السلام ومنك السلام.',
-                schedule: { at: new Date(at), allowWhileIdle: true },
+                schedule: makeScheduleAt(new Date(at)),
               });
             }
           }
@@ -452,10 +500,24 @@ export function createCapacitorBridge() {
       }
 
       if (toSchedule.length > 0) {
-        await plugin.schedule({ notifications: toSchedule });
+        await LocalNotifications.schedule({ notifications: toSchedule });
       }
     } catch {
       // Ignore notification scheduling errors
+    }
+  }
+
+  // Automatically initialize & schedule notifications when launching or returning on Android
+  if (isCapacitorNative()) {
+    setTimeout(() => {
+      syncAndroidNotifications(loadSettings());
+    }, 800);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          syncAndroidNotifications(loadSettings());
+        }
+      });
     }
   }
 
@@ -649,33 +711,43 @@ export function createCapacitorBridge() {
       return merged;
     },
     triggerTestNotification: async () => {
-      const plugin = await getLocalNotificationsPlugin();
       const pool = Array.isArray(builtInAthkar) ? builtInAthkar : [];
       const item = pool[Math.floor(Math.random() * pool.length)] || { text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ' };
-      if (plugin) {
+      if (isCapacitorNative()) {
         try {
-          const perm = await plugin.checkPermissions();
-          if (perm.display !== 'granted') await plugin.requestPermissions();
-          await plugin.schedule({
+          await ensureAndroidChannel();
+          const granted = await ensureNotificationPermission();
+          if (!granted) {
+            return { ok: false, reason: 'permission_denied' };
+          }
+          await LocalNotifications.schedule({
             notifications: [
               {
-                id: 999,
+                id: Math.floor(Date.now() % 100000) + 1000,
+                channelId: ANDROID_CHANNEL_ID,
                 title: 'أذكار المسلم (إشعار تجريبي)',
                 body: item.text.slice(0, 140),
-                schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true },
+                schedule: { at: new Date(Date.now() + 1000) },
               },
             ],
           });
+          // Also ensure background reminders are scheduled now that permission is granted
+          syncAndroidNotifications(loadSettings());
           return { ok: true };
-        } catch {
-          return { ok: false };
+        } catch (err) {
+          return { ok: false, reason: String(err?.message || 'schedule_failed') };
         }
       }
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('أذكار المسلم (إشعار تجريبي)', { body: item.text.slice(0, 140) });
-        return { ok: true };
+      if (typeof Notification !== 'undefined') {
+        if (Notification.permission === 'default') {
+          await Notification.requestPermission();
+        }
+        if (Notification.permission === 'granted') {
+          new Notification('أذكار المسلم (إشعار تجريبي)', { body: item.text.slice(0, 140) });
+          return { ok: true };
+        }
       }
-      return { ok: true };
+      return { ok: false, reason: 'permission_denied' };
     },
 
     getPrayerTimes: async (params) => calcPrayerTimes(params),

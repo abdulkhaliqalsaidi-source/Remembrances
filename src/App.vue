@@ -312,10 +312,14 @@ async function cycleTheme() {
 async function sendQuickTest() {
   const api = getAthkarAPI();
   if (api) {
-    await api.triggerTestNotification();
-    appStore.showToast('تم إرسال الإشعار التجريبي', 'success');
+    const res = await api.triggerTestNotification();
+    if (res && res.ok === false) {
+      appStore.showToast('يرجى السماح بإذن الإشعارات من إعدادات الجهاز', 'warning');
+    } else {
+      appStore.showToast('تم إرسال الإشعار التجريبي', 'success');
+    }
   } else {
-    appStore.showToast('الإشعار التجريبي متاح داخل تطبيق سطح المكتب', 'info');
+    appStore.showToast('الإشعار التجريبي غير متاح في هذه البيئة', 'info');
   }
 }
 

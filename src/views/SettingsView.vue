@@ -744,11 +744,15 @@ async function onSelectTone(tone) {
 async function sendTestNotification() {
   const api = getAthkarAPI();
   if (!api) {
-    appStore.showToast('الإشعار التجريبي متاح داخل تطبيق سطح المكتب', 'info');
+    appStore.showToast('الإشعار التجريبي غير متاح في هذه البيئة', 'info');
     return;
   }
-  await api.triggerTestNotification();
-  appStore.showToast('تم إرسال الإشعار التجريبي', 'success');
+  const res = await api.triggerTestNotification();
+  if (res && res.ok === false) {
+    appStore.showToast('يرجى السماح بإذن الإشعارات للتطبيق من إعدادات الجهاز', 'warning');
+  } else {
+    appStore.showToast('تم إرسال الإشعار التجريبي', 'success');
+  }
 }
 
 async function exportBackup() {
