@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('athkarAPI', {
 
   // Custom notification toast actions
   getToastPayload: () => ipcRenderer.invoke('toast:getPayload'),
+  notifyToastReady: () => ipcRenderer.invoke('toast:ready'),
   sendToastAction: (action, payload) => ipcRenderer.invoke('toast:action', { action, payload }),
 
   // Main -> Renderer push subscriptions
@@ -59,6 +60,7 @@ contextBridge.exposeInMainWorld('athkarAPI', {
   onSettingsUpdated: (cb) => subscribe('settings:updated', cb),
   onSchedulerUpdated: (cb) => subscribe('scheduler:updated', cb),
   onToastPayload: (cb) => subscribe('toast:payload', cb),
+  onToastReveal: (cb) => subscribe('toast:reveal', cb),
   onPlaySound: (cb) => subscribe('sound:play', cb),
   onProgressUpdated: (cb) => subscribe('progress:updated', cb),
   onStatsUpdated: (cb) => subscribe('stats:updated', cb),

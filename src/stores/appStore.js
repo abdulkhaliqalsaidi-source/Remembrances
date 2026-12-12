@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { getAthkarAPI } from '@/utils/bridge';
+import { applyDocumentAtmosphere } from '@/composables/useTimeAtmosphere';
 
 const FONT_SCALE_VALUES = {
   1: 0.88,
@@ -12,7 +13,14 @@ const FONT_SCALE_VALUES = {
 export const useAppStore = defineStore('app', () => {
   const settings = ref({
     theme: 'system',
+    dynamicTheme: true,
+    highContrast: false,
+    hapticsEnabled: true,
+    onboardingCompleted: false,
     fontScale: 2,
+    numeralStyle: 'latn',
+    tasbihMaterial: 'jade',
+    pureReadingMode: false,
     autoLaunch: true,
     startMinimized: false,
     notificationStyle: 'native',
@@ -93,12 +101,29 @@ export const useAppStore = defineStore('app', () => {
     const t = settings.value?.theme || 'system';
     if (t === 'dark') return 'athkarDark';
     if (t === 'light') return 'athkarLight';
+    if (t === 'sepia') return 'athkarSepia';
+    if (t === 'oled') return 'athkarOled';
     return systemDark.value ? 'athkarDark' : 'athkarLight';
   });
+
+  const numeralStyle = computed(() =>
+    settings.value?.numeralStyle === 'arab' ? 'arab' : 'latn'
+  );
 
   const isPaused = computed(() =>
     Boolean(settings.value?.pauseUntil && Number(settings.value.pauseUntil) > Date.now())
   );
+
+  const isDesktopPlatform = computed(() => {
+    const p = appInfo.value?.platform;
+    if (p === 'android' || p === 'ios' || p === 'web') return false;
+    if (typeof window !== 'undefined') {
+      return Boolean(window.athkarAPI);
+    }
+    return true;
+  });
+
+  const isPhoneMode = computed(() => !isDesktopPlatform.value);
 
   function applyFontScale(level) {
     const scale = FONT_SCALE_VALUES[level] || 1.0;
@@ -111,35 +136,50 @@ export const useAppStore = defineStore('app', () => {
     snackbar.value = { show: true, text, color };
   }
 
-  async function init() {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      systemDark.value = mq.matches;
-      mq.addEventListener('change', (e) => {
-        systemDark.value = e.matches;
-      });
-    }
+  let initPromise = null;
 
-    const api = getAthkarAPI();
-    if (api) {
-      try {
-        const [loadedSettings, info, status, loadedStats, loadedOccasions] = await Promise.all([
-          api.getSettings(),
-          api.getAppInfo(),
-          api.getSchedulerStatus(),
-          api.getStats ? api.getStats() : null,
-          api.getTodayOccasions ? api.getTodayOccasions() : [],
-        ]);
-        if (loadedSettings) settings.value = { ...settings.value, ...loadedSettings };
-        if (info) appInfo.value = info;
-        if (status) schedulerStatus.value = status;
-        if (loadedStats) stats.value = loadedStats;
-        if (Array.isArray(loadedOccasions)) todayOccasions.value = loadedOccasions;
-      } catch {
-        // Ignore initialization errors when running outside Electron
+  async function init({ standalone = false } = {}) {
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        systemDark.value = mq.matches;
+        mq.addEventListener('change', (e) => {
+          systemDark.value = e.matches;
+        });
       }
-    }
-    applyFontScale(settings.value.fontScale);
+
+      const api = getAthkarAPI();
+      if (api) {
+        try {
+          if (standalone) {
+            const loadedSettings = await api.getSettings();
+            if (loadedSettings) settings.value = { ...settings.value, ...loadedSettings };
+          } else {
+            const [loadedSettings, info, status, loadedStats, loadedOccasions] = await Promise.all([
+              api.getSettings(),
+              api.getAppInfo(),
+              api.getSchedulerStatus(),
+              api.getStats ? api.getStats() : null,
+              api.getTodayOccasions ? api.getTodayOccasions() : [],
+            ]);
+            if (loadedSettings) settings.value = { ...settings.value, ...loadedSettings };
+            if (info) appInfo.value = info;
+            if (status) schedulerStatus.value = status;
+            if (loadedStats) stats.value = loadedStats;
+            if (Array.isArray(loadedOccasions)) todayOccasions.value = loadedOccasions;
+          }
+        } catch {
+          // Ignore initialization errors when running outside Electron
+        }
+      }
+      applyFontScale(settings.value.fontScale);
+      applyDocumentAtmosphere({
+        dynamicTheme: settings.value.dynamicTheme !== false,
+        highContrast: Boolean(settings.value.highContrast),
+      });
+    })();
+    return initPromise;
   }
 
   async function refreshOccasions() {
@@ -171,6 +211,10 @@ export const useAppStore = defineStore('app', () => {
       settings.value = merged;
     }
     applyFontScale(settings.value.fontScale);
+    applyDocumentAtmosphere({
+      dynamicTheme: settings.value.dynamicTheme !== false,
+      highContrast: Boolean(settings.value.highContrast),
+    });
   }
 
   async function pauseReminders(mode) {
@@ -214,7 +258,10 @@ export const useAppStore = defineStore('app', () => {
     todayOccasions,
     snackbar,
     resolvedThemeName,
+    numeralStyle,
     isPaused,
+    isDesktopPlatform,
+    isPhoneMode,
     init,
     refreshOccasions,
     updateSettings,

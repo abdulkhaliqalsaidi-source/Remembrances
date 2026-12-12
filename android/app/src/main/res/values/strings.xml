@@ -4,4 +4,6 @@
     <string name="title_activity_main">أذكار المسلم</string>
     <string name="package_name">com.athkar.muslim.app</string>
     <string name="custom_url_scheme">com.athkar.muslim.app</string>
+    <string name="widget_description">أذكار يومية متجددة على الشاشة الرئيسية</string>
+    <string name="widget_next_label">ذكر آخر</string>
 </resources>

@@ -14,7 +14,19 @@ export const SOUND_TONES = [
   { value: 'warm', label: 'صدى الهدوء الدافئ' },
 ];
 
+const audioCache = new Map();
 let activeAudio = null;
+
+function getCachedAudio(src) {
+  let audio = audioCache.get(src);
+  if (!audio && typeof Audio !== 'undefined') {
+    audio = new Audio(src);
+    audio.preload = 'auto';
+    audio.volume = 0.7;
+    audioCache.set(src, audio);
+  }
+  return audio;
+}
 
 export function playNotificationChime(tone = 'calm') {
   try {
@@ -23,8 +35,11 @@ export function playNotificationChime(tone = 'calm') {
       activeAudio.pause();
       activeAudio.currentTime = 0;
     }
-    activeAudio = new Audio(src);
+    const audio = getCachedAudio(src);
+    if (!audio) return;
+    activeAudio = audio;
     activeAudio.volume = 0.7;
+    activeAudio.currentTime = 0;
     const playPromise = activeAudio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {

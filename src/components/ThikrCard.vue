@@ -13,34 +13,25 @@
     <div class="pa-4 pb-3">
       <!-- Top metadata & action row -->
       <div class="d-flex align-center justify-space-between mb-3 ga-2">
-        <div class="d-flex align-center ga-2 flex-wrap">
+        <div class="d-flex align-center ga-2">
           <span v-if="orderIndex" class="thikr-index-badge num-tabular">
             {{ orderIndex }}
           </span>
-
-          <v-chip
+          <span
             v-if="completed"
-            size="x-small"
-            color="success"
-            variant="tonal"
-            prepend-icon="mdi-check-circle"
-            class="font-weight-bold"
+            class="status-badge status-badge--done"
           >
-            تم بحمد الله
-          </v-chip>
-
-          <v-chip
+            <v-icon icon="mdi-check-circle" size="13" />
+            مكتمل بحمد الله
+          </span>
+          <span
             v-else
-            size="x-small"
-            :color="active ? 'primary' : 'secondary'"
-            variant="tonal"
-            class="font-weight-bold num-tabular"
+            class="status-badge"
+            :class="{ 'status-badge--active': active }"
           >
-            <template v-if="active">
-              <span class="active-pulse-dot me-1" />
-            </template>
-            التكرار: {{ item.repeat }}
-          </v-chip>
+            <span v-if="active" class="active-pulse-dot" />
+            التكرار {{ item.repeat }}×
+          </span>
         </div>
 
         <div class="d-flex align-center ga-1" @click.stop>
@@ -50,7 +41,7 @@
             size="x-small"
             variant="text"
             color="primary"
-            title="تعديل الذكر المخصّص"
+            aria-label="تعديل الذكر المخصّص"
             @click="$emit('edit', item)"
           />
           <v-btn
@@ -59,7 +50,7 @@
             size="x-small"
             variant="text"
             color="error"
-            title="حذف الذكر المخصّص"
+            aria-label="حذف الذكر المخصّص"
             @click="$emit('delete', item)"
           />
           <v-btn
@@ -68,7 +59,7 @@
             size="x-small"
             variant="text"
             color="medium-emphasis"
-            title="إعادة عدّاد هذا الذكر"
+            aria-label="إعادة عدّاد هذا الذكر"
             @click="$emit('reset', item)"
           />
           <v-btn
@@ -76,7 +67,7 @@
             size="x-small"
             variant="text"
             :color="copied ? 'success' : 'medium-emphasis'"
-            title="نسخ الذكر"
+            aria-label="نسخ الذكر"
             @click="handleCopyClick"
           />
           <v-btn
@@ -84,19 +75,21 @@
             size="x-small"
             variant="text"
             :color="favorite ? 'error' : 'medium-emphasis'"
-            :title="favorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'"
+            :aria-label="favorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'"
             @click="$emit('toggle-favorite', item.id)"
           />
         </div>
       </div>
 
-      <!-- Arabic Thikr Text -->
-      <p
-        class="athkar-text mb-3"
-        :class="completed ? 'text-medium-emphasis' : 'text-high-emphasis'"
-      >
-        {{ item.text }}
-      </p>
+      <!-- Calligraphic Manuscript Reading Box -->
+      <div class="manuscript-box pa-3 px-4 rounded-xl mb-3">
+        <p
+          class="athkar-text mb-0"
+          :class="completed ? 'text-medium-emphasis' : 'text-high-emphasis'"
+        >
+          {{ item.text }}
+        </p>
+      </div>
 
       <!-- Virtue callout -->
       <div
@@ -104,46 +97,44 @@
         class="athkar-virtue virtue-callout pa-2 px-3 rounded-lg mb-3"
       >
         <div class="d-flex align-start ga-2">
-          <v-icon icon="mdi-sparkles" size="15" color="secondary" class="mt-1 flex-shrink-0" />
+          <v-icon icon="mdi-star-four-points-outline" size="15" color="secondary" class="mt-1 flex-shrink-0" />
           <span class="text-on-surface-variant">{{ item.virtue }}</span>
         </div>
       </div>
 
-      <!-- Footer: Source & Interactive Counter -->
-      <div class="d-flex align-center justify-space-between ga-3 pt-1">
-        <span class="athkar-source text-medium-emphasis flex-grow-1">
-          {{ item.source }}
-        </span>
+      <!-- Source line -->
+      <div v-if="item.source" class="athkar-source text-medium-emphasis mb-3 px-1">
+        {{ item.source }}
+      </div>
 
-        <v-btn
-          :color="completed ? 'success' : 'primary'"
-          :variant="completed ? 'tonal' : 'flat'"
-          rounded="pill"
-          size="small"
-          class="counter-btn font-weight-bold px-4"
-          :class="{ 'counter-btn--pulse': pulseAnimating }"
-          @click.stop="handleCounterTap"
-        >
+      <!-- Full-width Tactile Counter Bar (Thumb-friendly on mobile & dramatic on desktop) -->
+      <button
+        type="button"
+        class="tactile-counter-bar"
+        :class="{
+          'tactile-counter-bar--done': completed,
+          'tactile-counter-bar--pulse': pulseAnimating,
+        }"
+        @click.stop="handleCounterTap"
+      >
+        <span
+          class="tactile-counter-fill"
+          :style="{ width: `${progressPercent}%` }"
+        />
+        <span class="tactile-counter-content">
           <template v-if="completed">
-            <v-icon icon="mdi-check-all" start size="16" />
-            مكتمل
+            <v-icon icon="mdi-check-decagram" size="18" />
+            <span>تم بحمد الله ({{ item.repeat }} / {{ item.repeat }})</span>
           </template>
           <template v-else>
-            <span class="text-body-2 font-weight-bold">{{ remaining }}</span>
-            <span class="mx-1 opacity-65 text-caption">/</span>
-            <span class="opacity-80 text-caption">{{ item.repeat }}</span>
+            <span class="counter-action-label">اضغط للعدّ</span>
+            <span class="counter-readout num-tabular">
+              <strong>{{ remaining }}</strong>
+              <span class="opacity-70"> / {{ item.repeat }}</span>
+            </span>
           </template>
-        </v-btn>
-      </div>
-    </div>
-
-    <!-- Bottom edge micro-progress bar -->
-    <div class="card-progress-track">
-      <div
-        class="card-progress-fill"
-        :class="{ 'card-progress-fill--done': completed }"
-        :style="{ width: `${progressPercent}%` }"
-      />
+        </span>
+      </button>
     </div>
   </v-card>
 </template>
@@ -180,7 +171,7 @@ function triggerPulse() {
     clearTimeout(pulseTimer);
     pulseTimer = setTimeout(() => {
       pulseAnimating.value = false;
-    }, 180);
+    }, 150);
   });
 }
 
@@ -223,14 +214,8 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
   cursor: pointer;
-}
-
-.thikr-card:hover {
-  border-color: var(--athkar-border-strong) !important;
-}
-
-.thikr-card:active {
-  transform: scale(0.994);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
 }
 
 .thikr-card--active {
@@ -240,23 +225,45 @@ onUnmounted(() => {
 }
 
 .thikr-card--done {
-  opacity: 0.86;
+  opacity: 0.88;
   border-color: rgba(26, 122, 68, 0.28) !important;
-  background: linear-gradient(180deg, rgb(var(--v-theme-surface)) 0%, var(--athkar-emerald-soft) 100%) !important;
 }
 
 .thikr-index-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
   background: var(--athkar-emerald-soft);
   color: rgb(var(--v-theme-primary));
+  border: 1px solid var(--athkar-border);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--athkar-gold-soft);
+  color: rgb(var(--v-theme-secondary));
+}
+
+.status-badge--active {
+  background: var(--athkar-emerald-soft);
+  color: rgb(var(--v-theme-primary));
+}
+
+.status-badge--done {
+  background: rgba(26, 122, 68, 0.14);
+  color: rgb(var(--v-theme-success));
 }
 
 .active-pulse-dot {
@@ -267,36 +274,78 @@ onUnmounted(() => {
   display: inline-block;
 }
 
+.manuscript-box {
+  background: var(--athkar-emerald-soft);
+  border: 1px solid var(--athkar-border);
+}
+
 .virtue-callout {
   background: var(--athkar-gold-soft);
   border-inline-start: 3px solid rgb(var(--v-theme-secondary));
 }
 
-.counter-btn {
-  min-width: 96px;
-  height: 38px !important;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 4px 12px rgba(15, 77, 46, 0.18);
-  transition: transform 0.14s ease, box-shadow 0.2s ease;
-}
-
-.counter-btn--pulse {
-  transform: scale(0.93);
-}
-
-.card-progress-track {
-  height: 3px;
+.tactile-counter-bar {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
   width: 100%;
-  background: var(--athkar-emerald-soft);
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--athkar-border-strong);
+  background: linear-gradient(135deg, #0f4d2e 0%, #17663e 100%);
+  color: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--athkar-dur-tap) var(--athkar-ease);
 }
 
-.card-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, rgb(var(--v-theme-primary)), rgb(var(--v-theme-secondary)));
-  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+.tactile-counter-bar--pulse {
+  transform: scale(0.985);
 }
 
-.card-progress-fill--done {
-  background: rgb(var(--v-theme-success));
+.tactile-counter-bar--done {
+  background: rgba(26, 122, 68, 0.14);
+  border-color: rgba(26, 122, 68, 0.35);
+  color: rgb(var(--v-theme-success));
+}
+
+.tactile-counter-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: linear-gradient(90deg, rgba(245, 216, 126, 0.28), rgba(245, 216, 126, 0.12));
+  transition: width 0.22s var(--athkar-ease);
+  pointer-events: none;
+}
+
+.tactile-counter-bar--done .tactile-counter-fill {
+  display: none;
+}
+
+.tactile-counter-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.tactile-counter-bar--done .tactile-counter-content {
+  justify-content: center;
+}
+
+.counter-readout {
+  font-size: 1rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
 }
 </style>

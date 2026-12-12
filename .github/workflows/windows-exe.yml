@@ -1,0 +1,37 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm install
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build Windows NSIS installer (.exe)
+        run: npm run dist
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: athkar-almuslim-windows-exe
+          path: |
+            release/*.exe
+            !release/*.__uninstaller.exe

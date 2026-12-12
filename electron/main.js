@@ -35,6 +35,9 @@ let isQuitting = false;
 let pendingOpenThikr = null;
 let pendingOpenRoute = null;
 let currentToastPayload = null;
+let toastWindowReady = false;
+let onToastRendererReady = null;
+let toastShowFallbackTimer = null;
 const activeNotifications = new Set();
 
 function resolveAssetPath(...segments) {
@@ -215,8 +218,8 @@ function configureSecurity() {
 function createMainWindow(startHidden = false) {
   const iconPath = resolveAssetPath('build', 'icon.ico');
   mainWindow = new BrowserWindow({
-    width: 450,
-    height: 720,
+    width: 480,
+    height: 740,
     minWidth: 380,
     minHeight: 560,
     title: 'أذكار المسلم',
@@ -407,24 +410,37 @@ function showCustomToast(payload) {
     const enrichedPayload = { ...payload, toastConfig };
     currentToastPayload = enrichedPayload;
     const workArea = screen.getPrimaryDisplay().workArea;
-    const width = 398;
-    const height = 252;
+    const width = 410;
+    const textLen = (payload?.thikr?.text || payload?.body || '').length;
+    const height = Math.max(225, Math.min(460, 175 + Math.ceil(textLen / 40) * 30));
     const { x, y } = computeToastBounds(workArea, toastConfig.position, width, height);
 
     if (toastWindow && !toastWindow.isDestroyed()) {
       toastWindow.setBounds({ x, y, width, height });
       toastWindow.webContents.send('toast:payload', enrichedPayload);
-      toastWindow.showInactive();
+      if (toastWindowReady) {
+        toastWindow.showInactive();
+        toastWindow.webContents.send('toast:reveal');
+        playNotificationSoundIfEnabled();
+      }
       return;
     }
 
-    toastWindow = new BrowserWindow({
+    toastWindowReady = false;
+    onToastRendererReady = null;
+    if (toastShowFallbackTimer) {
+      clearTimeout(toastShowFallbackTimer);
+      toastShowFallbackTimer = null;
+    }
+
+    const win = new BrowserWindow({
       width,
       height,
       x,
       y,
       frame: false,
       transparent: true,
+      backgroundColor: '#00000000',
       resizable: false,
       movable: false,
       minimizable: false,
@@ -437,29 +453,70 @@ function showCustomToast(payload) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        backgroundThrottling: false,
       },
     });
+    toastWindow = win;
 
-    toastWindow.once('ready-to-show', () => {
-      if (toastWindow && !toastWindow.isDestroyed()) {
-        toastWindow.showInactive();
+    let readyToShowFired = false;
+    let rendererReadyFired = false;
+    let revealed = false;
+
+    const revealToast = () => {
+      if (revealed) return;
+      if (toastShowFallbackTimer) {
+        clearTimeout(toastShowFallbackTimer);
+        toastShowFallbackTimer = null;
+      }
+      if (toastWindow === win && !win.isDestroyed()) {
+        revealed = true;
+        toastWindowReady = true;
+        win.showInactive();
+        win.webContents.send('toast:reveal');
+        playNotificationSoundIfEnabled();
+      }
+    };
+
+    onToastRendererReady = () => {
+      if (toastWindow !== win || win.isDestroyed()) return;
+      rendererReadyFired = true;
+      if (readyToShowFired) {
+        revealToast();
+      }
+    };
+
+    win.once('ready-to-show', () => {
+      if (toastWindow !== win || win.isDestroyed()) return;
+      readyToShowFired = true;
+      if (rendererReadyFired) {
+        revealToast();
+      } else {
+        toastShowFallbackTimer = setTimeout(revealToast, 500);
       }
     });
 
-    toastWindow.webContents.once('did-finish-load', () => {
-      if (toastWindow && !toastWindow.isDestroyed()) {
-        toastWindow.webContents.send('toast:payload', enrichedPayload);
+    win.webContents.once('did-finish-load', () => {
+      if (toastWindow === win && !win.isDestroyed()) {
+        win.webContents.send('toast:payload', currentToastPayload || enrichedPayload);
       }
     });
 
-    toastWindow.on('closed', () => {
-      toastWindow = null;
+    win.on('closed', () => {
+      if (toastWindow === win) {
+        if (toastShowFallbackTimer) {
+          clearTimeout(toastShowFallbackTimer);
+          toastShowFallbackTimer = null;
+        }
+        toastWindowReady = false;
+        onToastRendererReady = null;
+        toastWindow = null;
+      }
     });
 
     if (isDev) {
-      toastWindow.loadURL('http://localhost:5173/#/toast');
+      win.loadURL('http://localhost:5173/#/toast');
     } else {
-      toastWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
+      win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
         hash: '/toast',
       });
     }
@@ -471,10 +528,27 @@ function showCustomToast(payload) {
 
 function closeCustomToast() {
   currentToastPayload = null;
+  toastWindowReady = false;
+  onToastRendererReady = null;
+  if (toastShowFallbackTimer) {
+    clearTimeout(toastShowFallbackTimer);
+    toastShowFallbackTimer = null;
+  }
   if (toastWindow && !toastWindow.isDestroyed()) {
     toastWindow.close();
   }
   toastWindow = null;
+}
+
+function playNotificationSoundIfEnabled() {
+  const settings = store.getSettings();
+  if (!settings.soundEnabled) return;
+  const tone = settings.soundTone || 'calm';
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.send('sound:play', tone);
+  } else if (toastWindow && !toastWindow.isDestroyed()) {
+    toastWindow.webContents.send('sound:play', tone);
+  }
 }
 
 async function dispatchNotification(payload) {
@@ -489,13 +563,11 @@ async function dispatchNotification(payload) {
       return;
     }
   }
-  if (settings.soundEnabled) {
-    broadcastToRenderer('sound:play', settings.soundTone || 'calm');
-  }
   if (settings.notificationStyle === 'custom') {
     showCustomToast(payload);
   } else {
     showNativeNotification(payload);
+    playNotificationSoundIfEnabled();
   }
   if (scheduler) {
     broadcastToRenderer('scheduler:updated', scheduler.getStatus());
@@ -617,14 +689,24 @@ function registerIpcHandlers() {
       const parsed = JSON.parse(content);
       const imported = store.importBackup(parsed);
       syncAutoLaunch(imported.settings.autoLaunch);
+      syncGlobalShortcut(imported.settings);
       refreshTrayMenu();
+      updateTrayTooltip();
       broadcastToRenderer('settings:updated', imported.settings);
+      broadcastToRenderer('stats:updated', store.getStats());
       if (scheduler) {
         scheduler.onSettingsChanged();
         broadcastToRenderer('scheduler:updated', scheduler.getStatus());
       }
       logger.info('Settings imported', result.filePaths[0]);
-      return { canceled: false, settings: imported.settings };
+      return {
+        canceled: false,
+        settings: imported.settings,
+        summary: {
+          customAthkar: Array.isArray(imported.customAthkar) ? imported.customAthkar.length : 0,
+          favorites: Array.isArray(imported.favorites) ? imported.favorites.length : 0,
+        },
+      };
     } catch (err) {
       logger.warn('Failed to import settings backup', err);
       throw err;
@@ -685,6 +767,18 @@ function registerIpcHandlers() {
 
   ipcMain.handle('toast:getPayload', () => currentToastPayload);
 
+  ipcMain.handle('toast:ready', (event) => {
+    if (
+      toastWindow &&
+      !toastWindow.isDestroyed() &&
+      event.sender === toastWindow.webContents &&
+      typeof onToastRendererReady === 'function'
+    ) {
+      onToastRendererReady();
+    }
+    return true;
+  });
+
   ipcMain.handle('toast:action', (_event, req) => {
     const { action, payload } = req || {};
     if (action === 'done' || action === 'close') {
@@ -693,7 +787,11 @@ function registerIpcHandlers() {
     }
     if (action === 'read') {
       if (payload?.thikrId) {
-        const updatedProgress = store.markThikrCompleted(payload.thikrId);
+        const updatedProgress = store.markThikrCompleted(
+          payload.thikrId,
+          new Date(),
+          payload.category || null
+        );
         broadcastToRenderer('progress:updated', updatedProgress);
         broadcastToRenderer('stats:updated', store.getStats());
       }

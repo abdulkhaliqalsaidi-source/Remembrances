@@ -4,40 +4,42 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import builtInAthkar from '../../data/athkar.json';
 
 const STORAGE_PREFIX = 'athkar_cap_v1_';
-const ANDROID_CHANNEL_ID = 'athkar_reminders';
+const CHANNEL_ATHKAR = 'athkar_reminders';
+const CHANNEL_PRAYER = 'prayer_alerts';
+const CHANNEL_OCCASIONS = 'islamic_occasions';
 
 const CITIES = [
-  { key: 'makkah', name: 'مكة المكرمة', country: 'السعودية', latitude: 21.4225, longitude: 39.8262, method: 'UmmAlQura' },
-  { key: 'madinah', name: 'المدينة المنورة', country: 'السعودية', latitude: 24.4672, longitude: 39.6111, method: 'UmmAlQura' },
-  { key: 'riyadh', name: 'الرياض', country: 'السعودية', latitude: 24.7136, longitude: 46.6753, method: 'UmmAlQura' },
-  { key: 'jeddah', name: 'جدة', country: 'السعودية', latitude: 21.5433, longitude: 39.1728, method: 'UmmAlQura' },
-  { key: 'dammam', name: 'الدمام', country: 'السعودية', latitude: 26.4207, longitude: 50.0888, method: 'UmmAlQura' },
-  { key: 'cairo', name: 'القاهرة', country: 'مصر', latitude: 30.0444, longitude: 31.2357, method: 'Egyptian' },
-  { key: 'alexandria', name: 'الإسكندرية', country: 'مصر', latitude: 31.2001, longitude: 29.9187, method: 'Egyptian' },
-  { key: 'jerusalem', name: 'القدس', country: 'فلسطين', latitude: 31.7683, longitude: 35.2137, method: 'MuslimWorldLeague' },
-  { key: 'amman', name: 'عمّان', country: 'الأردن', latitude: 31.9454, longitude: 35.9284, method: 'MuslimWorldLeague' },
-  { key: 'dubai', name: 'دبي', country: 'الإمارات', latitude: 25.2048, longitude: 55.2708, method: 'Dubai' },
-  { key: 'abudhabi', name: 'أبوظبي', country: 'الإمارات', latitude: 24.4539, longitude: 54.3773, method: 'Dubai' },
-  { key: 'doha', name: 'الدوحة', country: 'قطر', latitude: 25.2854, longitude: 51.5310, method: 'Qatar' },
-  { key: 'kuwait', name: 'الكويت', country: 'الكويت', latitude: 29.3759, longitude: 47.9774, method: 'Kuwait' },
-  { key: 'manama', name: 'المنامة', country: 'البحرين', latitude: 26.2285, longitude: 50.5860, method: 'UmmAlQura' },
-  { key: 'muscat', name: 'مسقط', country: 'عُمان', latitude: 23.5880, longitude: 58.3829, method: 'UmmAlQura' },
-  { key: 'baghdad', name: 'بغداد', country: 'العراق', latitude: 33.3152, longitude: 44.3661, method: 'MuslimWorldLeague' },
-  { key: 'damascus', name: 'دمشق', country: 'سوريا', latitude: 33.5138, longitude: 36.2765, method: 'MuslimWorldLeague' },
-  { key: 'beirut', name: 'بيروت', country: 'لبنان', latitude: 33.8938, longitude: 35.5018, method: 'MuslimWorldLeague' },
-  { key: 'rabat', name: 'الرباط', country: 'المغرب', latitude: 34.0209, longitude: -6.8416, method: 'MuslimWorldLeague' },
-  { key: 'casablanca', name: 'الدار البيضاء', country: 'المغرب', latitude: 33.5731, longitude: -7.5898, method: 'MuslimWorldLeague' },
-  { key: 'tunis', name: 'تونس', country: 'تونس', latitude: 36.8065, longitude: 10.1815, method: 'MuslimWorldLeague' },
-  { key: 'algiers', name: 'الجزائر', country: 'الجزائر', latitude: 36.7538, longitude: 3.0588, method: 'MuslimWorldLeague' },
-  { key: 'khartoum', name: 'الخرطوم', country: 'السودان', latitude: 15.5007, longitude: 32.5599, method: 'Egyptian' },
-  { key: 'sanaa', name: 'صنعاء', country: 'اليمن', latitude: 15.3694, longitude: 44.1910, method: 'UmmAlQura' },
-  { key: 'istanbul', name: 'إسطنبول', country: 'تركيا', latitude: 41.0082, longitude: 28.9784, method: 'Turkey' },
-  { key: 'kualalumpur', name: 'كوالالمبور', country: 'ماليزيا', latitude: 3.1390, longitude: 101.6869, method: 'Singapore' },
-  { key: 'jakarta', name: 'جاكرتا', country: 'إندونيسيا', latitude: -6.2088, longitude: 106.8456, method: 'Singapore' },
-  { key: 'london', name: 'لندن', country: 'المملكة المتحدة', latitude: 51.5072, longitude: -0.1276, method: 'MoonsightingCommittee' },
-  { key: 'paris', name: 'باريس', country: 'فرنسا', latitude: 48.8566, longitude: 2.3522, method: 'MuslimWorldLeague' },
-  { key: 'newyork', name: 'نيويورك', country: 'الولايات المتحدة', latitude: 40.7128, longitude: -74.0060, method: 'NorthAmerica' },
-  { key: 'toronto', name: 'تورنتو', country: 'كندا', latitude: 43.6532, longitude: -79.3832, method: 'NorthAmerica' },
+  { key: 'makkah', name: 'مكة المكرمة', country: 'السعودية', latitude: 21.4225, longitude: 39.8262, method: 'UmmAlQura', timeZone: 'Asia/Riyadh' },
+  { key: 'madinah', name: 'المدينة المنورة', country: 'السعودية', latitude: 24.4672, longitude: 39.6111, method: 'UmmAlQura', timeZone: 'Asia/Riyadh' },
+  { key: 'riyadh', name: 'الرياض', country: 'السعودية', latitude: 24.7136, longitude: 46.6753, method: 'UmmAlQura', timeZone: 'Asia/Riyadh' },
+  { key: 'jeddah', name: 'جدة', country: 'السعودية', latitude: 21.5433, longitude: 39.1728, method: 'UmmAlQura', timeZone: 'Asia/Riyadh' },
+  { key: 'dammam', name: 'الدمام', country: 'السعودية', latitude: 26.4207, longitude: 50.0888, method: 'UmmAlQura', timeZone: 'Asia/Riyadh' },
+  { key: 'cairo', name: 'القاهرة', country: 'مصر', latitude: 30.0444, longitude: 31.2357, method: 'Egyptian', timeZone: 'Africa/Cairo' },
+  { key: 'alexandria', name: 'الإسكندرية', country: 'مصر', latitude: 31.2001, longitude: 29.9187, method: 'Egyptian', timeZone: 'Africa/Cairo' },
+  { key: 'jerusalem', name: 'القدس', country: 'فلسطين', latitude: 31.7683, longitude: 35.2137, method: 'MuslimWorldLeague', timeZone: 'Asia/Jerusalem' },
+  { key: 'amman', name: 'عمّان', country: 'الأردن', latitude: 31.9454, longitude: 35.9284, method: 'MuslimWorldLeague', timeZone: 'Asia/Amman' },
+  { key: 'dubai', name: 'دبي', country: 'الإمارات', latitude: 25.2048, longitude: 55.2708, method: 'Dubai', timeZone: 'Asia/Dubai' },
+  { key: 'abudhabi', name: 'أبوظبي', country: 'الإمارات', latitude: 24.4539, longitude: 54.3773, method: 'Dubai', timeZone: 'Asia/Dubai' },
+  { key: 'doha', name: 'الدوحة', country: 'قطر', latitude: 25.2854, longitude: 51.5310, method: 'Qatar', timeZone: 'Asia/Qatar' },
+  { key: 'kuwait', name: 'الكويت', country: 'الكويت', latitude: 29.3759, longitude: 47.9774, method: 'Kuwait', timeZone: 'Asia/Kuwait' },
+  { key: 'manama', name: 'المنامة', country: 'البحرين', latitude: 26.2285, longitude: 50.5860, method: 'UmmAlQura', timeZone: 'Asia/Bahrain' },
+  { key: 'muscat', name: 'مسقط', country: 'عُمان', latitude: 23.5880, longitude: 58.3829, method: 'UmmAlQura', timeZone: 'Asia/Muscat' },
+  { key: 'baghdad', name: 'بغداد', country: 'العراق', latitude: 33.3152, longitude: 44.3661, method: 'MuslimWorldLeague', timeZone: 'Asia/Baghdad' },
+  { key: 'damascus', name: 'دمشق', country: 'سوريا', latitude: 33.5138, longitude: 36.2765, method: 'MuslimWorldLeague', timeZone: 'Asia/Damascus' },
+  { key: 'beirut', name: 'بيروت', country: 'لبنان', latitude: 33.8938, longitude: 35.5018, method: 'MuslimWorldLeague', timeZone: 'Asia/Beirut' },
+  { key: 'rabat', name: 'الرباط', country: 'المغرب', latitude: 34.0209, longitude: -6.8416, method: 'MuslimWorldLeague', timeZone: 'Africa/Casablanca' },
+  { key: 'casablanca', name: 'الدار البيضاء', country: 'المغرب', latitude: 33.5731, longitude: -7.5898, method: 'MuslimWorldLeague', timeZone: 'Africa/Casablanca' },
+  { key: 'tunis', name: 'تونس', country: 'تونس', latitude: 36.8065, longitude: 10.1815, method: 'MuslimWorldLeague', timeZone: 'Africa/Tunis' },
+  { key: 'algiers', name: 'الجزائر', country: 'الجزائر', latitude: 36.7538, longitude: 3.0588, method: 'MuslimWorldLeague', timeZone: 'Africa/Algiers' },
+  { key: 'khartoum', name: 'الخرطوم', country: 'السودان', latitude: 15.5007, longitude: 32.5599, method: 'Egyptian', timeZone: 'Africa/Khartoum' },
+  { key: 'sanaa', name: 'صنعاء', country: 'اليمن', latitude: 15.3694, longitude: 44.1910, method: 'UmmAlQura', timeZone: 'Asia/Aden' },
+  { key: 'istanbul', name: 'إسطنبول', country: 'تركيا', latitude: 41.0082, longitude: 28.9784, method: 'Turkey', timeZone: 'Europe/Istanbul' },
+  { key: 'kualalumpur', name: 'كوالالمبور', country: 'ماليزيا', latitude: 3.1390, longitude: 101.6869, method: 'Singapore', timeZone: 'Asia/Kuala_Lumpur' },
+  { key: 'jakarta', name: 'جاكرتا', country: 'إندونيسيا', latitude: -6.2088, longitude: 106.8456, method: 'Singapore', timeZone: 'Asia/Jakarta' },
+  { key: 'london', name: 'لندن', country: 'المملكة المتحدة', latitude: 51.5072, longitude: -0.1276, method: 'MoonsightingCommittee', timeZone: 'Europe/London' },
+  { key: 'paris', name: 'باريس', country: 'فرنسا', latitude: 48.8566, longitude: 2.3522, method: 'MuslimWorldLeague', timeZone: 'Europe/Paris' },
+  { key: 'newyork', name: 'نيويورك', country: 'الولايات المتحدة', latitude: 40.7128, longitude: -74.0060, method: 'NorthAmerica', timeZone: 'America/New_York' },
+  { key: 'toronto', name: 'تورنتو', country: 'كندا', latitude: 43.6532, longitude: -79.3832, method: 'NorthAmerica', timeZone: 'America/Toronto' },
 ];
 
 const CALCULATION_METHODS = [
@@ -56,10 +58,17 @@ const CALCULATION_METHODS = [
 
 const DEFAULT_SETTINGS = {
   theme: 'system',
+  dynamicTheme: true,
+  highContrast: false,
+  hapticsEnabled: true,
+  onboardingCompleted: false,
   fontScale: 2,
+  numeralStyle: 'latn',
+  tasbihMaterial: 'jade',
+  pureReadingMode: false,
   autoLaunch: false,
   startMinimized: false,
-  notificationStyle: 'native',
+  notificationStyle: 'custom',
   toastConfig: { position: 'bottom-right', durationSeconds: 15 },
   soundEnabled: true,
   soundTone: 'calm',
@@ -248,14 +257,32 @@ let channelReady = false;
 async function ensureAndroidChannel() {
   if (!isCapacitorNative() || channelReady) return;
   try {
-    await LocalNotifications.createChannel({
-      id: ANDROID_CHANNEL_ID,
-      name: 'تذكير الأذكار والصلاة',
-      description: 'إشعارات الأذكار الدورية وأذكار الصباح والمساء ومواقيت الصلاة',
-      importance: 4,
-      visibility: 1,
-      vibration: true,
-    });
+    await Promise.all([
+      LocalNotifications.createChannel({
+        id: CHANNEL_ATHKAR,
+        name: 'تذكير الأذكار الدورية',
+        description: 'إشعارات الأذكار العشوائية وأذكار الصباح والمساء',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+      }),
+      LocalNotifications.createChannel({
+        id: CHANNEL_PRAYER,
+        name: 'تنبيهات مواقيت الصلاة',
+        description: 'تذكير قبل الأذان، الأذان، وأذكار ما بعد الصلاة',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+      }),
+      LocalNotifications.createChannel({
+        id: CHANNEL_OCCASIONS,
+        name: 'المناسبات الإسلامية',
+        description: 'تذكير سورة الكهف، الصيام، والأيام البيض',
+        importance: 3,
+        visibility: 1,
+        vibration: true,
+      }),
+    ]);
     channelReady = true;
   } catch {
     // Ignore on non-Android or older API
@@ -366,9 +393,11 @@ export function createCapacitorBridge() {
       nextTime = tPt.fajr;
     }
 
+    const matchedCity = CITIES.find((c) => c.key === cfg.cityKey);
     return {
       dateISO: now.toISOString(),
       cityName: cfg.cityName || 'مكة المكرمة',
+      timeZone: cfg.timeZone || matchedCity?.timeZone || null,
       calculationMethod: cfg.calculationMethod || 'UmmAlQura',
       madhab: cfg.madhab || 'Shafi',
       times: {
@@ -423,7 +452,7 @@ export function createCapacitorBridge() {
           const item = pickRandom();
           toSchedule.push({
             id: 100 + i,
-            channelId: ANDROID_CHANNEL_ID,
+            channelId: CHANNEL_ATHKAR,
             title: 'أذكار المسلم',
             body: item.text.slice(0, 140),
             schedule: makeScheduleAt(new Date(Date.now() + Math.round(i * mins * 60 * 1000))),
@@ -438,7 +467,7 @@ export function createCapacitorBridge() {
         if (Number.isFinite(mh) && Number.isFinite(mm)) {
           toSchedule.push({
             id: 201,
-            channelId: ANDROID_CHANNEL_ID,
+            channelId: CHANNEL_ATHKAR,
             title: 'أذكار الصباح',
             body: 'حان وقت قراءة أذكار الصباح — ألا بذكر الله تطمئن القلوب.',
             schedule: makeScheduleOn(mh, mm),
@@ -447,7 +476,7 @@ export function createCapacitorBridge() {
         if (Number.isFinite(eh) && Number.isFinite(em)) {
           toSchedule.push({
             id: 202,
-            channelId: ANDROID_CHANNEL_ID,
+            channelId: CHANNEL_ATHKAR,
             title: 'أذكار المساء',
             body: 'حان وقت قراءة أذكار المساء — أمسينا وأمسى الملك لله.',
             schedule: makeScheduleOn(eh, em),
@@ -468,7 +497,7 @@ export function createCapacitorBridge() {
             if (at > Date.now()) {
               toSchedule.push({
                 id: nid++,
-                channelId: ANDROID_CHANNEL_ID,
+                channelId: CHANNEL_PRAYER,
                 title: `اقترب موعد صلاة ${label}`,
                 body: `بقي ${pCfg.prePrayerMinutes || 10} دقائق على أذان ${label}.`,
                 schedule: makeScheduleAt(new Date(at)),
@@ -478,7 +507,7 @@ export function createCapacitorBridge() {
           if (pCfg.adhanAlertEnabled && ms > Date.now()) {
             toSchedule.push({
               id: nid++,
-              channelId: ANDROID_CHANNEL_ID,
+              channelId: CHANNEL_PRAYER,
               title: `حان الآن موعد أذان ${label}`,
               body: `حيَّ على الصلاة، حيَّ على الفلاح — ${pCfg.cityName || 'مكة المكرمة'}.`,
               schedule: makeScheduleAt(new Date(ms)),
@@ -489,7 +518,7 @@ export function createCapacitorBridge() {
             if (at > Date.now()) {
               toSchedule.push({
                 id: nid++,
-                channelId: ANDROID_CHANNEL_ID,
+                channelId: CHANNEL_PRAYER,
                 title: `أذكار بعد صلاة ${label}`,
                 body: 'أستغفر الله (ثلاثاً)، اللهم أنت السلام ومنك السلام.',
                 schedule: makeScheduleAt(new Date(at)),
@@ -507,7 +536,75 @@ export function createCapacitorBridge() {
     }
   }
 
-  // Automatically initialize & schedule notifications when launching or returning on Android
+  // Automatically initialize & schedule notifications on Android OR start web periodic timer on PC browser
+  let webTimerId = null;
+  let lastWebThikrId = null;
+
+  function isWebInQuietHours(now, quietHours) {
+    if (!quietHours?.enabled) return false;
+    const parse = (s) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').trim());
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    };
+    const start = parse(quietHours.start);
+    const end = parse(quietHours.end);
+    if (start === null || end === null || start === end) return false;
+    const cur = now.getHours() * 60 + now.getMinutes();
+    return start < end ? cur >= start && cur < end : cur >= start || cur < end;
+  }
+
+  function pickWebRandomThikr() {
+    const custom = readJSON('customAthkar', []).filter((x) => x && x.includeInReminders !== false);
+    const pool = [...custom, ...(Array.isArray(builtInAthkar) ? builtInAthkar : [])];
+    if (pool.length === 0) return { id: 'fallback', text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', repeat: 1, category: 'all' };
+    const candidates = pool.length > 1 ? pool.filter((x) => x.id !== lastWebThikrId) : pool;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+    lastWebThikrId = chosen.id;
+    return chosen;
+  }
+
+  function dispatchWebNotification(thikr, title = 'أذكار المسلم') {
+    const s = loadSettings();
+    const payload = {
+      type: 'random',
+      title,
+      body: thikr.text.slice(0, 140),
+      thikr,
+      category: thikr.category || 'all',
+      toastConfig: s.toastConfig || { position: 'bottom-right', durationSeconds: 15 },
+    };
+    if (s.soundEnabled) {
+      emit('sound:play', s.soundTone || 'calm');
+    }
+    emit('toast:payload', payload);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: payload.body });
+      } catch {
+        // Ignore browser notification error; in-page toast is already shown
+      }
+    }
+    return payload;
+  }
+
+  function restartWebScheduler(settings = loadSettings()) {
+    if (isCapacitorNative()) return;
+    if (webTimerId) {
+      clearInterval(webTimerId);
+      webTimerId = null;
+    }
+    if (!settings.randomReminder?.enabled) return;
+    const mins = Math.max(0.5, Number(settings.randomReminder.intervalMinutes) || 3);
+    const ms = Math.round(mins * 60 * 1000);
+    webTimerId = setInterval(() => {
+      const curSettings = loadSettings();
+      if (!curSettings.randomReminder?.enabled) return;
+      if (curSettings.pauseUntil && Number(curSettings.pauseUntil) > Date.now()) return;
+      if (isWebInQuietHours(new Date(), curSettings.quietHours)) return;
+      dispatchWebNotification(pickWebRandomThikr());
+    }, ms);
+  }
+
   if (isCapacitorNative()) {
     setTimeout(() => {
       syncAndroidNotifications(loadSettings());
@@ -519,6 +616,8 @@ export function createCapacitorBridge() {
         }
       });
     }
+  } else {
+    restartWebScheduler(loadSettings());
   }
 
   return {
@@ -584,6 +683,7 @@ export function createCapacitorBridge() {
       writeJSON('settings', merged);
       emit('settings:updated', merged);
       syncAndroidNotifications(merged);
+      restartWebScheduler(merged);
       return merged;
     },
     exportSettingsBackup: async () => {
@@ -621,12 +721,30 @@ export function createCapacitorBridge() {
             }
             const merged = deepMerge(DEFAULT_SETTINGS, parsed.settings || {});
             writeJSON('settings', merged);
-            if (Array.isArray(parsed.favorites)) writeJSON('favorites', parsed.favorites);
-            if (Array.isArray(parsed.customAthkar)) writeJSON('customAthkar', parsed.customAthkar);
-            if (parsed.tasbih) writeJSON('tasbih', parsed.tasbih);
-            if (parsed.stats) writeJSON('stats', parsed.stats);
+            let restoredFavs = readJSON('favorites', []);
+            if (Array.isArray(parsed.favorites)) {
+              restoredFavs = Array.from(new Set(parsed.favorites.filter((id) => typeof id === 'string')));
+              writeJSON('favorites', restoredFavs);
+            }
+            let restoredCustom = readJSON('customAthkar', []);
+            if (Array.isArray(parsed.customAthkar)) {
+              restoredCustom = parsed.customAthkar.filter((it) => it && typeof it.text === 'string' && it.text.trim());
+              writeJSON('customAthkar', restoredCustom);
+            }
+            if (parsed.tasbih && typeof parsed.tasbih === 'object') writeJSON('tasbih', parsed.tasbih);
+            if (parsed.stats && typeof parsed.stats === 'object') writeJSON('stats', parsed.stats);
             emit('settings:updated', merged);
-            resolve({ canceled: false, settings: merged });
+            emit('stats:updated', loadStats());
+            syncAndroidNotifications(merged);
+            restartWebScheduler(merged);
+            resolve({
+              canceled: false,
+              settings: merged,
+              summary: {
+                customAthkar: restoredCustom.length,
+                favorites: restoredFavs.length,
+              },
+            });
           } catch (err) {
             reject(err);
           }
@@ -665,14 +783,15 @@ export function createCapacitorBridge() {
       return arr;
     },
 
-    getTasbih: async () =>
-      readJSON('tasbih', {
-        currentCount: 0,
-        target: 33,
-        phrase: 'سبحان الله',
-        dailyHistory: {},
-        totalAllTime: 0,
-      }),
+    getTasbih: async () => ({
+      currentCount: 0,
+      target: 33,
+      phrase: 'سبحان الله',
+      cyclesCompleted: 0,
+      dailyHistory: {},
+      totalAllTime: 0,
+      ...readJSON('tasbih', {}),
+    }),
     saveTasbih: async (nextTasbih) => {
       writeJSON('tasbih', nextTasbih);
       const todayTasbih = Number(nextTasbih?.dailyHistory?.[todayKey()]) || 0;
@@ -724,7 +843,7 @@ export function createCapacitorBridge() {
             notifications: [
               {
                 id: Math.floor(Date.now() % 100000) + 1000,
-                channelId: ANDROID_CHANNEL_ID,
+                channelId: CHANNEL_ATHKAR,
                 title: 'أذكار المسلم (إشعار تجريبي)',
                 body: item.text.slice(0, 140),
                 schedule: { at: new Date(Date.now() + 1000) },
@@ -738,16 +857,15 @@ export function createCapacitorBridge() {
           return { ok: false, reason: String(err?.message || 'schedule_failed') };
         }
       }
-      if (typeof Notification !== 'undefined') {
-        if (Notification.permission === 'default') {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try {
           await Notification.requestPermission();
-        }
-        if (Notification.permission === 'granted') {
-          new Notification('أذكار المسلم (إشعار تجريبي)', { body: item.text.slice(0, 140) });
-          return { ok: true };
+        } catch {
+          // Ignore permission request failure
         }
       }
-      return { ok: false, reason: 'permission_denied' };
+      dispatchWebNotification(item, 'أذكار المسلم (إشعار تجريبي)');
+      return { ok: true };
     },
 
     getPrayerTimes: async (params) => calcPrayerTimes(params),
@@ -755,7 +873,33 @@ export function createCapacitorBridge() {
     getTodayOccasions: async () => computeTodayOccasions(new Date(), loadSettings().occasionsReminder),
 
     getToastPayload: async () => null,
-    sendToastAction: async () => true,
+    sendToastAction: async (action, payload) => {
+      if (action === 'next') {
+        dispatchWebNotification(pickWebRandomThikr());
+        return true;
+      }
+      if (action === 'read' && payload?.thikrId) {
+        const tk = todayKey();
+        const saved = readJSON('progress', { date: tk, completedIds: [], counts: {} });
+        const set = new Set(Array.isArray(saved.completedIds) ? saved.completedIds : []);
+        const cat = payload?.category;
+        const key =
+          cat && cat !== 'all' && cat !== 'favorites' && !String(payload.thikrId).includes('::')
+            ? `${cat}::${payload.thikrId}`
+            : payload.thikrId;
+        set.add(key);
+        const nextProgress = {
+          date: tk,
+          completedIds: Array.from(set),
+          counts: { ...(saved.counts || {}), [key]: 0 },
+        };
+        writeJSON('progress', nextProgress);
+        emit('progress:updated', nextProgress);
+        recordActivity({ athkarCompleted: nextProgress.completedIds.length });
+        return true;
+      }
+      return true;
+    },
 
     onOpenRoute: (cb) => subscribe('nav:openRoute', cb),
     onNavigateToThikr: (cb) => subscribe('nav:openThikr', cb),

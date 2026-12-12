@@ -41,5 +41,17 @@ module.exports = defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vuetify', test: /node_modules[\\/]vuetify/, priority: 3 },
+            { name: 'vue-core', test: /node_modules[\\/](vue|vue-router|pinia|@vue)/, priority: 2 },
+            { name: 'adhan', test: /node_modules[\\/]adhan/, priority: 2 },
+            { name: 'athkar-data', test: /data[\\/]athkar\.json/, priority: 1 },
+          ],
+        },
+      },
+    },
   },
 });

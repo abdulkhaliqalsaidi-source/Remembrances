@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { formatNumber } from '@/utils/formatters';
 
 const props = defineProps({
   stats: {
@@ -10,6 +11,7 @@ const props = defineProps({
       bestStreak: 0,
     }),
   },
+  numeralStyle: { type: String, default: 'latn' },
 });
 
 const expanded = ref(false);
@@ -60,24 +62,23 @@ const weeklyTotals = computed(() => {
 
 <template>
   <v-card
-    class="athkar-surface-card streak-bar pa-2 px-3 mb-3 cursor-pointer"
+    class="athkar-surface-card streak-bar px-3 py-2 cursor-pointer"
     color="surface"
-    rounded="xl"
     @click="expanded = !expanded"
   >
-    <div class="d-flex align-center justify-space-between ga-2">
-      <div class="d-flex align-center ga-2">
-        <span class="streak-flame-badge">
+    <div class="streak-header-row">
+      <div class="streak-label-group">
+        <span class="streak-flame-badge flex-shrink-0">
           <v-icon icon="mdi-fire" size="15" color="secondary" />
         </span>
-        <span class="text-caption font-weight-bold text-primary num-tabular">
-          سلسلة المواظبة: {{ stats.currentStreak || 0 }} يوم
+        <span class="streak-label text-caption font-weight-bold text-primary num-tabular">
+          سلسلة المواظبة: {{ formatNumber(stats.currentStreak || 0, { numeralStyle }) }} يوم
         </span>
       </div>
 
-      <div class="d-flex align-center ga-2">
+      <div class="streak-dots-group flex-shrink-0">
         <!-- Compact 7-day dots -->
-        <div class="d-flex align-center ga-1">
+        <div class="d-flex align-center streak-dots">
           <span
             v-for="day in last7Days"
             :key="day.key"
@@ -120,9 +121,9 @@ const weeklyTotals = computed(() => {
         </div>
 
         <div class="d-flex align-center justify-space-between text-caption text-medium-emphasis num-tabular">
-          <span>الأفضل: <strong class="text-secondary">{{ stats.bestStreak || 0 }} يوم</strong></span>
-          <span>أذكار الأسبوع: <strong class="text-primary">{{ weeklyTotals.athkar }}</strong></span>
-          <span>تسبيحات: <strong class="text-secondary">{{ weeklyTotals.tasbih }}</strong></span>
+          <span>الأفضل: <strong class="text-secondary">{{ formatNumber(stats.bestStreak || 0, { numeralStyle }) }} يوم</strong></span>
+          <span>أذكار الأسبوع: <strong class="text-primary">{{ formatNumber(weeklyTotals.athkar, { numeralStyle }) }}</strong></span>
+          <span>تسبيحات: <strong class="text-secondary">{{ formatNumber(weeklyTotals.tasbih, { numeralStyle }) }}</strong></span>
         </div>
       </div>
     </v-expand-transition>
@@ -131,7 +132,43 @@ const weeklyTotals = computed(() => {
 
 <style scoped>
 .streak-bar {
+  width: 100%;
+  min-width: 0;
+  border-radius: 16px !important;
+  overflow: hidden;
   transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.streak-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+}
+
+.streak-label-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.streak-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.streak-dots-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.streak-dots {
+  gap: 5px;
 }
 
 .streak-bar:hover {

@@ -58,10 +58,39 @@ export const useAthkarStore = defineStore('athkar', () => {
     }
   }
 
+  const completedSet = computed(() => new Set(Array.isArray(progress.value?.completedIds) ? progress.value.completedIds : []));
+  const completedBaseIdsSet = computed(() => {
+    const out = new Set();
+    for (const key of completedSet.value) {
+      const idx = String(key).indexOf('::');
+      out.add(idx >= 0 ? String(key).slice(idx + 2) : String(key));
+    }
+    return out;
+  });
+  const favoritesSet = computed(() => new Set(Array.isArray(favorites.value) ? favorites.value : []));
+
+  function resolveScopeCategory(itemOrId, catKey = selectedCategory.value) {
+    if (catKey && catKey !== 'all' && catKey !== 'favorites') {
+      return catKey;
+    }
+    const id = typeof itemOrId === 'string' ? itemOrId : itemOrId?.id;
+    const item =
+      typeof itemOrId === 'object' && itemOrId
+        ? itemOrId
+        : items.value.find((it) => it.id === id);
+    return item?.category || 'all';
+  }
+
+  function resolveProgressKey(itemOrId, catKey = selectedCategory.value) {
+    const id = typeof itemOrId === 'string' ? itemOrId : itemOrId?.id;
+    if (!id) return '';
+    return `${resolveScopeCategory(itemOrId, catKey)}::${id}`;
+  }
+
   function itemsForCategory(catKey) {
     if (catKey === 'all') return items.value;
     if (catKey === 'favorites') {
-      return items.value.filter((item) => favorites.value.includes(item.id));
+      return items.value.filter((item) => favoritesSet.value.has(item.id));
     }
     const meta = getCategoryMeta(catKey);
     return items.value.filter(
@@ -73,7 +102,7 @@ export const useAthkarStore = defineStore('athkar', () => {
 
   const filteredItems = computed(() => {
     const base = itemsForCategory(selectedCategory.value);
-    const q = searchQuery.value.trim();
+    const q = String(searchQuery.value || '').trim();
     if (!q) return base;
     return base.filter(
       (item) =>
@@ -83,22 +112,27 @@ export const useAthkarStore = defineStore('athkar', () => {
     );
   });
 
-  function isCompleted(thikrId) {
-    ensureTodayProgress();
-    return progress.value.completedIds.includes(thikrId);
+  function isCompleted(thikrId, catKey = selectedCategory.value) {
+    if (!thikrId) return false;
+    if (catKey === 'all' || catKey === 'favorites') {
+      return completedBaseIdsSet.value.has(thikrId);
+    }
+    return completedSet.value.has(`${catKey}::${thikrId}`);
   }
 
-  function getRemaining(item) {
-    ensureTodayProgress();
-    if (isCompleted(item.id)) return 0;
-    const saved = progress.value.counts[item.id];
-    return typeof saved === 'number' ? saved : Number(item.repeat) || 1;
+  function getRemaining(item, catKey = selectedCategory.value) {
+    if (!item) return 0;
+    if (isCompleted(item.id, catKey)) return 0;
+    const key = resolveProgressKey(item, catKey);
+    const saved = progress.value?.counts?.[key];
+    return typeof saved === 'number' && Number.isFinite(saved) ? saved : Number(item.repeat) || 1;
   }
 
   const categoryProgress = computed(() => {
-    const list = itemsForCategory(selectedCategory.value);
+    const catKey = selectedCategory.value;
+    const list = itemsForCategory(catKey);
     const total = list.length;
-    const completed = list.filter((it) => isCompleted(it.id)).length;
+    const completed = list.filter((it) => isCompleted(it.id, catKey)).length;
     return {
       total,
       completed,
@@ -110,7 +144,7 @@ export const useAthkarStore = defineStore('athkar', () => {
   function isCategoryComplete(catKey) {
     const list = itemsForCategory(catKey);
     if (list.length === 0) return false;
-    return list.every((it) => isCompleted(it.id));
+    return list.every((it) => isCompleted(it.id, catKey));
   }
 
   async function persistProgress() {
@@ -125,37 +159,46 @@ export const useAthkarStore = defineStore('athkar', () => {
   }
 
   /**
-   * Decrements counter for a thikr; returns { completedNow: boolean, nextThikrId: string|null }.
+   * Decrements counter for a thikr scoped to `catKey`; returns { completedNow: boolean, nextThikrId: string|null }.
    */
-  async function decrementThikr(item) {
+  async function decrementThikr(item, catKey = selectedCategory.value) {
+    if (!item || !item.id) {
+      return { completedNow: false, nextThikrId: null };
+    }
     ensureTodayProgress();
-    const current = getRemaining(item);
+    const current = getRemaining(item, catKey);
     if (current <= 0) {
       return { completedNow: false, nextThikrId: null };
     }
-    const nextCount = current - 1;
-    const nextCounts = { ...progress.value.counts, [item.id]: nextCount };
-    const nextCompleted = new Set(progress.value.completedIds);
+    const key = resolveProgressKey(item, catKey);
+    const nextCount = Math.max(0, current - 1);
+    const prevCounts = progress.value?.counts && typeof progress.value.counts === 'object' ? progress.value.counts : {};
+    const nextCounts = { ...prevCounts, [key]: nextCount };
+    const nextCompleted = new Set(Array.isArray(progress.value?.completedIds) ? progress.value.completedIds : []);
     let completedNow = false;
 
     if (nextCount <= 0) {
-      nextCompleted.add(item.id);
+      nextCompleted.add(key);
       completedNow = true;
     }
 
     progress.value = {
-      date: progress.value.date,
+      date: progress.value?.date || localTodayStr(),
       completedIds: Array.from(nextCompleted),
       counts: nextCounts,
     };
-    await persistProgress();
+    try {
+      await persistProgress();
+    } catch {
+      // Keep optimistic local state even if storage fails
+    }
 
     let nextThikrId = null;
     if (completedNow) {
       const visible = filteredItems.value;
       const idx = visible.findIndex((x) => x.id === item.id);
-      const after = visible.slice(idx + 1).find((x) => !isCompleted(x.id));
-      const before = visible.slice(0, idx).find((x) => !isCompleted(x.id));
+      const after = visible.slice(idx + 1).find((x) => !isCompleted(x.id, catKey));
+      const before = visible.slice(0, idx).find((x) => !isCompleted(x.id, catKey));
       nextThikrId = after?.id || before?.id || null;
       if (nextThikrId) {
         activeThikrId.value = nextThikrId;
@@ -165,13 +208,16 @@ export const useAthkarStore = defineStore('athkar', () => {
     return { completedNow, nextThikrId };
   }
 
-  async function resetThikr(item) {
+  async function resetThikr(item, catKey = selectedCategory.value) {
+    if (!item || !item.id) return;
     ensureTodayProgress();
+    const key = resolveProgressKey(item, catKey);
     const nextCounts = { ...progress.value.counts };
+    delete nextCounts[key];
     delete nextCounts[item.id];
     progress.value = {
       date: progress.value.date,
-      completedIds: progress.value.completedIds.filter((id) => id !== item.id),
+      completedIds: progress.value.completedIds.filter((id) => id !== key && id !== item.id),
       counts: nextCounts,
     };
     await persistProgress();
@@ -179,14 +225,23 @@ export const useAthkarStore = defineStore('athkar', () => {
 
   async function resetCategoryProgress(catKey = selectedCategory.value) {
     ensureTodayProgress();
-    const idsToReset = new Set(itemsForCategory(catKey).map((it) => it.id));
+    const list = itemsForCategory(catKey);
+    const keysToReset = new Set();
+    for (const it of list) {
+      keysToReset.add(resolveProgressKey(it, catKey));
+      keysToReset.add(it.id);
+    }
     const nextCounts = { ...progress.value.counts };
-    for (const id of idsToReset) {
-      delete nextCounts[id];
+    for (const key of keysToReset) {
+      delete nextCounts[key];
     }
     progress.value = {
       date: progress.value.date,
-      completedIds: progress.value.completedIds.filter((id) => !idsToReset.has(id)),
+      completedIds: progress.value.completedIds.filter((id) => {
+        if (keysToReset.has(id)) return false;
+        if (catKey === 'all') return false;
+        return true;
+      }),
       counts: nextCounts,
     };
     await persistProgress();
@@ -205,7 +260,7 @@ export const useAthkarStore = defineStore('athkar', () => {
   }
 
   function isFavorite(thikrId) {
-    return favorites.value.includes(thikrId);
+    return favoritesSet.value.has(thikrId);
   }
 
   function focusThikr(thikrPayload) {

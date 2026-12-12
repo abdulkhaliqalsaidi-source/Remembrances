@@ -38,6 +38,7 @@ export const useTasbihStore = defineStore('tasbih', () => {
   const currentCount = ref(0);
   const target = ref(33);
   const phrase = ref('سبحان الله');
+  const cyclesCompleted = ref(0);
   const dailyHistory = ref({});
   const totalAllTime = ref(0);
 
@@ -46,9 +47,11 @@ export const useTasbihStore = defineStore('tasbih', () => {
     if (!api) return;
     const saved = await api.getTasbih();
     if (saved) {
-      currentCount.value = Number(saved.currentCount) || 0;
       target.value = Number(saved.target) > 0 ? Number(saved.target) : 33;
+      const loadedCount = Number(saved.currentCount) || 0;
+      currentCount.value = loadedCount >= target.value ? 0 : loadedCount;
       phrase.value = saved.phrase || 'سبحان الله';
+      cyclesCompleted.value = Number(saved.cyclesCompleted) || 0;
       dailyHistory.value = saved.dailyHistory || {};
       totalAllTime.value = Number(saved.totalAllTime) || 0;
     }
@@ -61,6 +64,7 @@ export const useTasbihStore = defineStore('tasbih', () => {
       currentCount: currentCount.value,
       target: target.value,
       phrase: phrase.value,
+      cyclesCompleted: cyclesCompleted.value,
       dailyHistory: { ...dailyHistory.value },
       totalAllTime: totalAllTime.value,
     });
@@ -100,10 +104,15 @@ export const useTasbihStore = defineStore('tasbih', () => {
   async function increment(now = new Date()) {
     const todayKey = formatDateKey(now);
     const nextCount = currentCount.value + 1;
-    const goalReached = nextCount === target.value;
+    const goalReached = nextCount >= target.value;
 
-    currentCount.value = nextCount;
     totalAllTime.value += 1;
+    if (goalReached) {
+      cyclesCompleted.value += 1;
+      currentCount.value = 0;
+    } else {
+      currentCount.value = nextCount;
+    }
 
     const updatedHistory = pruneHistory(
       {
@@ -116,7 +125,12 @@ export const useTasbihStore = defineStore('tasbih', () => {
     dailyHistory.value = updatedHistory;
     await persist();
 
-    return { count: nextCount, goalReached };
+    return {
+      count: nextCount,
+      currentCount: currentCount.value,
+      goalReached,
+      cyclesCompleted: cyclesCompleted.value,
+    };
   }
 
   async function resetCurrent() {
@@ -128,6 +142,9 @@ export const useTasbihStore = defineStore('tasbih', () => {
     const parsed = Number(newTarget);
     if (!Number.isFinite(parsed) || parsed < 1) return;
     target.value = Math.min(100000, Math.floor(parsed));
+    if (currentCount.value >= target.value) {
+      currentCount.value = 0;
+    }
     await persist();
   }
 
@@ -142,6 +159,7 @@ export const useTasbihStore = defineStore('tasbih', () => {
     currentCount,
     target,
     phrase,
+    cyclesCompleted,
     dailyHistory,
     totalAllTime,
     todayCount,

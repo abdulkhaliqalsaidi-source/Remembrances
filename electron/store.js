@@ -1,11 +1,18 @@
 const Store = require('electron-store');
 
 const DEFAULT_SETTINGS = {
-  theme: 'system', // 'light' | 'dark' | 'system'
+  theme: 'system', // 'light' | 'dark' | 'sepia' | 'oled' | 'system'
+  dynamicTheme: true,
+  highContrast: false,
+  hapticsEnabled: true,
+  onboardingCompleted: false,
   fontScale: 2, // 1 (small) | 2 (medium) | 3 (large) | 4 (xlarge)
+  numeralStyle: 'latn', // 'latn' | 'arab'
+  tasbihMaterial: 'jade', // 'jade' | 'wood' | 'pearl'
+  pureReadingMode: false,
   autoLaunch: true,
   startMinimized: false,
-  notificationStyle: 'native', // 'native' | 'custom'
+  notificationStyle: 'custom', // 'native' | 'custom'
   toastConfig: {
     position: 'bottom-right', // 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
     durationSeconds: 15, // 5..60
@@ -82,6 +89,7 @@ function createDefaultStoreData() {
       currentCount: 0,
       target: 33,
       phrase: 'سبحان الله',
+      cyclesCompleted: 0,
       dailyHistory: {},
       totalAllTime: 0,
     },
@@ -268,12 +276,16 @@ function saveProgress(nextProgress, now = new Date()) {
   return normalized;
 }
 
-function markThikrCompleted(thikrId, now = new Date()) {
+function markThikrCompleted(thikrId, now = new Date(), category = null) {
   if (!thikrId || typeof thikrId !== 'string') return getProgress(now);
   const current = getProgress(now);
   const completedSet = new Set(current.completedIds);
-  completedSet.add(thikrId);
-  const nextCounts = { ...current.counts, [thikrId]: 0 };
+  const key =
+    category && category !== 'all' && category !== 'favorites' && !thikrId.includes('::')
+      ? `${category}::${thikrId}`
+      : thikrId;
+  completedSet.add(key);
+  const nextCounts = { ...current.counts, [key]: 0 };
   return saveProgress(
     {
       date: current.date,
@@ -373,6 +385,7 @@ function getTasbih() {
     currentCount: Number.isFinite(saved.currentCount) ? saved.currentCount : 0,
     target: Number.isFinite(saved.target) && saved.target > 0 ? saved.target : 33,
     phrase: typeof saved.phrase === 'string' && saved.phrase.trim() ? saved.phrase : 'سبحان الله',
+    cyclesCompleted: Number.isFinite(saved.cyclesCompleted) ? saved.cyclesCompleted : 0,
     dailyHistory: saved.dailyHistory && typeof saved.dailyHistory === 'object' ? saved.dailyHistory : {},
     totalAllTime: Number.isFinite(saved.totalAllTime) ? saved.totalAllTime : 0,
   };

@@ -56,7 +56,8 @@ public static class WinNotifState {
           return;
         }
         const state = parseInt(String(stdout || '').trim(), 10);
-        cachedResult = state === 2 || state === 3 || state === 4;
+        // 3 = QUNS_RUNNING_D3D_FULL_SCREEN, 4 = QUNS_PRESENTATION_MODE
+        cachedResult = state === 3 || state === 4;
         resolve(cachedResult);
       }
     );

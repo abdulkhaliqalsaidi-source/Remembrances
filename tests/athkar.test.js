@@ -120,4 +120,20 @@ describe('AthkarStore counter and favorites', () => {
     await store.deleteCustomThikr(created.id);
     expect(store.itemsForCategory('custom')).toHaveLength(0);
   });
+
+  it('tracks completion independently per category for shared athkar', async () => {
+    const store = useAthkarStore();
+    store.items = athkarData;
+
+    const shared = store.items.find((it) => it.id === 'morning-001');
+    expect(shared).toBeTruthy();
+
+    store.selectedCategory = 'after_prayer';
+    await store.decrementThikr(shared);
+
+    expect(store.isCompleted('morning-001', 'after_prayer')).toBe(true);
+    expect(store.isCompleted('morning-001', 'morning')).toBe(false);
+    expect(store.isCompleted('morning-001', 'evening')).toBe(false);
+    expect(store.isCompleted('morning-001', 'sleep')).toBe(false);
+  });
 });
