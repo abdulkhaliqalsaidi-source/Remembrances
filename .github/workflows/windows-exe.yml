@@ -20,13 +20,35 @@ jobs:
       - name: Install dependencies
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-        run: npm install
+        run: npm ci
 
       - name: Run unit tests
-        run: npm test
+        shell: pwsh
+        run: |
+          $lines = @(npx vitest run --reporter=verbose --reporter=github-actions 2>&1 | ForEach-Object { "$_" })
+          $code = $LASTEXITCODE
+          $lines | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $joined = ($lines -join "`n").Trim()
+            if ($joined.Length -gt 3500) { $joined = $joined.Substring($joined.Length - 3500) }
+            $escaped = $joined.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=Vitest Failed::$escaped"
+            exit $code
+          }
 
       - name: Build Windows NSIS installer (.exe)
-        run: npm run dist
+        shell: pwsh
+        run: |
+          $lines = @(npm run dist 2>&1 | ForEach-Object { "$_" })
+          $code = $LASTEXITCODE
+          $lines | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $joined = ($lines -join "`n").Trim()
+            if ($joined.Length -gt 3500) { $joined = $joined.Substring($joined.Length - 3500) }
+            $escaped = $joined.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=Windows Build Failed::$escaped"
+            exit $code
+          }
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v5
